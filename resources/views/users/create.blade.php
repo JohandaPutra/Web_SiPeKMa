@@ -8,9 +8,9 @@
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
             <div class="mb-3 mb-md-0">
                 <h4 class="fw-bold text-primary mb-1">
-                    <i class="bx bx-user-plus me-2"></i>Add New User
+                    <i class="bx bx-user-plus me-2"></i>Tambah User Baru
                 </h4>
-                <p class="text-muted mb-0">Create a new user account with required details</p>
+                <p class="text-muted mb-0">Isi Formulir di bawah untuk membuat user baru</p>
             </div>
             <nav aria-label="breadcrumb" class="d-none d-md-block">
                 <ol class="breadcrumb breadcrumb-style1 mb-0">
@@ -20,7 +20,7 @@
                     <li class="breadcrumb-item">
                         <a href="{{ route('users.index') }}" class="text-muted">Users</a>
                     </li>
-                    <li class="breadcrumb-item active">Add New</li>
+                    <li class="breadcrumb-item active">Tambah User Baru</li>
                 </ol>
             </nav>
         </div>
@@ -40,8 +40,8 @@
                                 </span>
                             </div>
                             <div>
-                                <h5 class="card-title fw-semibold mb-0 text-primary">User Information</h5>
-                                <p class="text-muted small mb-0">Fill in the details below to create a new user</p>
+                                <h5 class="card-title fw-semibold mb-0 text-primary">User Informasi </h5>
+                                <p class="text-muted small mb-0">Isi informasi pengguna di bawah ini</p>
                             </div>
                         </div>
                     </div>
@@ -53,15 +53,15 @@
                                 <!-- Full Name -->
                                 <div class="col-md-6">
                                     <label for="name" class="form-label fw-medium">
-                                        <i class="bx bx-user me-1 text-primary"></i>Full Name
+                                        <i class="bx bx-user me-1 text-primary"></i>Nama
                                     </label>
                                     <input type="text" class="form-control @error('name') is-invalid @enderror"
                                         id="name" name="name" value="{{ old('name') }}"
-                                        placeholder="Enter full name (optional)">
+                                        placeholder="Masukkan nama lengkap (opsional)">
                                     @error('name')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
-                                    <div class="form-text">If left empty, username will be used as display name</div>
+                                    <div class="form-text">Nama lengkap pengguna (opsional)</div>
                                 </div>
 
                                 <!-- Username -->
@@ -72,11 +72,11 @@
                                     </label>
                                     <input type="text" class="form-control @error('username') is-invalid @enderror"
                                         id="username" name="username" value="{{ old('username') }}"
-                                        placeholder="Enter username" required>
+                                        placeholder="Masukkan username" required>
                                     @error('username')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
-                                    <div class="form-text">Username must be unique and contain no spaces</div>
+                                    <div class="form-text"></div>
                                 </div>
 
                                 <!-- Email -->
@@ -87,7 +87,7 @@
                                     </label>
                                     <input type="email" class="form-control @error('email') is-invalid @enderror"
                                         id="email" name="email" value="{{ old('email') }}"
-                                        placeholder="Enter email address" required>
+                                        placeholder="Masukkan alamat email" required>
                                     @error('email')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
@@ -149,7 +149,7 @@
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
                                     </div>
-                                    <div class="form-text">Password must be at least 8 characters long</div>
+                                    <div class="form-text">Password minimum 8 karakter</div>
                                 </div>
 
                                 <!-- Confirm Password -->
@@ -175,7 +175,7 @@
                                     <div class="d-flex justify-content-between align-items-center">
                                         <a href="{{ route('users.index') }}"
                                             class="btn btn-outline-secondary waves-effect">
-                                            <i class="bx bx-arrow-back me-1"></i>Back to Users
+                                            <i class="bx bx-arrow-back me-1"></i>Kembali
                                         </a>
                                         <div class="d-flex gap-2">
                                             <button type="reset" class="btn btn-outline-warning waves-effect">
@@ -183,7 +183,7 @@
                                             </button>
                                             <button type="submit" class="btn btn-primary waves-effect waves-light"
                                                 id="submitBtn">
-                                                <i class="bx bx-plus me-1"></i>Create User
+                                                <i class="bx bx-plus me-1"></i>Tambah User
                                             </button>
                                         </div>
                                     </div>

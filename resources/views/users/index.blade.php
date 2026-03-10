@@ -7,9 +7,9 @@
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
         <div class="mb-3 mb-md-0">
             <h4 class="fw-bold text-primary mb-1">
-                <i class="bx bx-users"></i>User Management
+                <i class="bx bx-users"></i>Manajemen User
             </h4>
-            <p class="text-muted mb-0">Manage and organize your users efficiently</p>
+            <p class="text-muted mb-0">Kelola dan Atur Pengguna Website</p>
         </div>
         <nav aria-label="breadcrumb" class="d-none d-md-block">
             <ol class="breadcrumb breadcrumb-style1 mb-0">
@@ -30,7 +30,7 @@
                         <i class="bx bx-table text-white icon-md"></i>
                     </div>
                     <div>
-                        <h5 class="card-title mb-0 text-dark fw-semibold">Manage Users</h5>
+                        <h5 class="card-title mb-0 text-dark fw-semibold">Kelola User</h5>
                         <p class="mb-0 small text-muted">Total users: {{ count($users) }}</p>
                     </div>
                 </div>
@@ -38,7 +38,7 @@
                     <!-- Tombol Add New User -->
                     <a href="{{ route('users.create') }}" class="btn btn-primary btn-sm">
                         <i class="bx bx-plus me-1"></i>
-                        <span class="d-none d-sm-inline-block">Add User</span>
+                        <span class="d-none d-sm-inline-block">Tambah User</span>
                     </a>
                 </div>
             </div>
