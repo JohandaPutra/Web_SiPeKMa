@@ -35,20 +35,10 @@
         },
         {
           "url": "proposal",
-          "name": "Proposal Kegiatan",
+          "name": "Proposal & Pendanaan",
           "slug": [
             "kegiatan.proposal.index",
-            "kegiatan.proposal.show",
-            "kegiatan.proposal.upload"
-          ]
-        },
-        {
-          "url": "pendanaan",
-          "name": "Pendanaan Kegiatan",
-          "slug": [
-            "kegiatan.pendanaan.index",
-            "kegiatan.pendanaan.show",
-            "kegiatan.pendanaan.upload"
+            "kegiatan.proposal.show"
           ]
         },
         {

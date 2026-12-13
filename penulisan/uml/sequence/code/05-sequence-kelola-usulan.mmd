@@ -1,0 +1,45 @@
+sequenceDiagram
+    title Sequence Diagram - Kelola Usulan Kegiatan
+    
+    actor H as Mahasiswa HIMA
+    participant V as View Form Usulan Kegiatan
+    participant C as KegiatanController
+    participant M as Model Kegiatan
+    
+    Note over H,M: Create usulan kegiatan baru
+    
+    H->>V: Request GET /kegiatan/create
+    V->>C: GET /kegiatan/create
+    C->>C: Auth::user()->isHima()
+    
+    alt authorization failed
+        C-->>V: abort(403)
+        V-->>H: HTTP 403 Forbidden
+    else authorization passed
+        C->>M: JenisKegiatan::where('is_active', true)->get()
+        M-->>C: kembalikan collection
+        C->>M: JenisPendanaan::where('is_active', true)->get()
+        M-->>C: kembalikan collection
+        C-->>V: return view('kegiatan.create', compact('jenisKegiatan', 'jenisPendanaan'))
+        V-->>H: tampilkan form dengan dropdown master data
+    end
+    
+    Note over H: input form usulan kegiatan
+    
+    H->>V: POST /kegiatan
+    V->>C: POST /kegiatan (store method)
+    C->>C: validate(request)
+    Note over C: required, max:255, exists, after_or_equal
+    
+    alt validation failed
+        C-->>V: redirect()->back()->withInput()->withErrors()
+        V-->>H: tampilkan error validasi
+    else validation passed
+        C->>M: Kegiatan::create(validated_data)
+        Note over M: INSERT kegiatans: user_id, prodi_id,<br/>tahap='usulan', status='draft'
+        M-->>C: kembalikan Kegiatan instance
+        C-->>V: redirect()->route('kegiatan.index')->with('success')
+        V-->>H: redirect dengan flash message
+    end
+    
+    Note over H,M: Kegiatan created dengan status 'draft'

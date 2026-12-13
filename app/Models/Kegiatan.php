@@ -22,6 +22,8 @@ class Kegiatan extends Model
         'tanggal_akhir',
         'jenis_pendanaan_id',
         'total_anggaran',
+        'total_dana_diajukan',
+        'catatan_anggaran',
         'tahap',
         'status',
         'current_approver_role',
@@ -31,6 +33,7 @@ class Kegiatan extends Model
         'tanggal_mulai' => 'date',
         'tanggal_akhir' => 'date',
         'total_anggaran' => 'decimal:2',
+        'total_dana_diajukan' => 'decimal:2',
     ];
 
     /**
@@ -87,6 +90,43 @@ class Kegiatan extends Model
     public function getFileByTahap(string $tahap): ?KegiatanFile
     {
         return $this->files()->where('tahap', $tahap)->latest('uploaded_at')->first();
+    }
+
+    /**
+     * Get SK Usulan file
+     */
+    public function getSkUsulanFile(): ?KegiatanFile
+    {
+        return $this->files()->where('tahap', 'sk_usulan')->latest('uploaded_at')->first();
+    }
+
+    /**
+     * Get Proposal file
+     */
+    public function getProposalFile(): ?KegiatanFile
+    {
+        return $this->files()->where('tahap', 'proposal')->latest('uploaded_at')->first();
+    }
+
+    /**
+     * Get RAB (Rencana Anggaran Biaya) file
+     */
+    public function getRabFile(): ?KegiatanFile
+    {
+        return $this->files()->where('tahap', 'pendanaan')->latest('uploaded_at')->first();
+    }
+
+    /**
+     * Get latest revision history for current tahap
+     */
+    public function getLatestRevision(): ?ApprovalHistory
+    {
+        return $this->approvalHistories()
+            ->where('tahap', $this->tahap)
+            ->where('action', 'revisi')
+            ->whereNotNull('komentar_revisi')
+            ->latest('approved_at')
+            ->first();
     }
 
     /**

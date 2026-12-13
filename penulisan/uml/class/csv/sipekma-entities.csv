@@ -1,0 +1,9 @@
+Name,Type,Attributes,Notes
+User,Class,"id: bigint {PK}|name: string|username: string {unique}|email: string {unique}|password: string|role_id: bigint {FK}|prodi_id: bigint {FK}|created_at: timestamp|updated_at: timestamp","RBAC Actor - 7 Roles: hima, pembina_hima, kaprodi, wadek_iii, admin, super_admin, guest"
+Role,Class,"id: bigint {PK}|name: string {unique}|display_name: string|created_at: timestamp|updated_at: timestamp","Access control definition"
+Prodi,Class,"id: bigint {PK}|kode: string {unique}|nama_prodi: string|created_at: timestamp|updated_at: timestamp","Program Studi (Organizational unit)"
+Kegiatan,Class,"id: bigint {PK}|user_id: bigint {FK}|prodi_id: bigint {FK}|nama_kegiatan: string|deskripsi_kegiatan: text|jenis_kegiatan_id: bigint {FK}|tempat_kegiatan: string|tanggal_mulai: date|tanggal_akhir: date|jenis_pendanaan_id: bigint {FK}|total_anggaran: decimal(15,2)|tahap: enum|status: enum|current_approver_role: enum|created_at: timestamp|updated_at: timestamp","CORE ENTITY - 4 Tahap Lifecycle: Usulan → Proposal → Pendanaan → Laporan | 3 Level Approval: Pembina → Kaprodi → Wadek III"
+ApprovalHistory,Class,"id: bigint {PK}|kegiatan_id: bigint {FK}|approver_user_id: bigint {FK}|approver_role: enum|action: enum|comment: text|tahap: enum|approved_at: timestamp|created_at: timestamp|updated_at: timestamp","AUDIT TRAIL - Immutable log - Tracks approval workflow"
+KegiatanFile,Class,"id: bigint {PK}|kegiatan_id: bigint {FK}|tahap: enum|file_name: string|file_path: string|file_size: bigint|file_type: string|uploaded_by: bigint {FK}|uploaded_at: timestamp|created_at: timestamp|updated_at: timestamp","Document storage for proposal, RAB, LPJ"
+JenisKegiatan,Class,"id: bigint {PK}|nama_jenis: string {unique}|created_at: timestamp|updated_at: timestamp","Master Data - Type of activity"
+JenisPendanaan,Class,"id: bigint {PK}|nama_jenis: string {unique}|created_at: timestamp|updated_at: timestamp","Master Data - Funding source"

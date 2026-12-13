@@ -1,0 +1,159 @@
+sequenceDiagram
+    participant H as 👤 Hima
+    participant B as 🌐 Browser
+    participant KC as 🎯 KegiatanController
+    participant KM as 📦 Kegiatan Model
+    participant DB as 🗄️ Database
+    
+    Note over H,DB: SCENARIO 1: Hima Submit Usulan
+    
+    H->>B: Buka halaman usulan kegiatan
+    B->>KC: GET /kegiatan/{id}
+    KC->>KM: find(id)
+    KM->>DB: SELECT * FROM kegiatans WHERE id = ?
+    DB-->>KM: Return kegiatan data
+    KM-->>KC: Return Kegiatan object
+    KC-->>B: View kegiatan/show.blade.php
+    B-->>H: Tampilkan detail usulan
+    
+    Note over H: Hima review data usulan<br/>Pastikan semua lengkap
+    
+    H->>B: Click "Submit untuk Persetujuan"
+    B->>KC: POST /kegiatan/{id}/submit
+    
+    Note over KC: Validasi request
+    
+    KC->>KM: Cek status kegiatan
+    KM->>DB: SELECT status FROM kegiatans WHERE id = ?
+    DB-->>KM: status = 'draft'
+    KM-->>KC: Kegiatan berstatus draft
+    
+    alt Status bukan draft/revisi
+        KC-->>B: Error: "Kegiatan sudah disubmit"
+        B-->>H: Tampilkan error message
+    else Status draft atau revisi
+        Note over KC: Validasi berhasil, proceed
+        
+        KC->>KM: Update kegiatan
+        activate KM
+        Note over KM: Set status = 'dikirim'<br/>Set current_approver_role = 'pembina_hima'
+        KM->>DB: UPDATE kegiatans SET<br/>status = 'dikirim',<br/>current_approver_role = 'pembina_hima'<br/>WHERE id = ?
+        DB-->>KM: Update success
+        deactivate KM
+        
+        KC-->>B: Redirect to kegiatan/show
+        B-->>H: Success: "Usulan berhasil disubmit"
+    end
+    
+    Note over H,DB: SCENARIO 2: Pembina Approve
+    
+    participant P as 👤 Pembina Hima
+    participant AH as 📋 ApprovalHistory Model
+    
+    P->>B: Buka halaman usulan (filter: menunggu saya)
+    B->>KC: GET /kegiatan?current_approver=pembina_hima
+    KC->>KM: where('current_approver_role', 'pembina_hima')
+    KM->>DB: SELECT * FROM kegiatans<br/>WHERE current_approver_role = 'pembina_hima'<br/>AND status = 'dikirim'
+    DB-->>KM: Return kegiatans list
+    KM-->>KC: Collection of Kegiatan
+    KC-->>B: View with data
+    B-->>P: Tampilkan list usulan pending
+    
+    P->>B: Click "Detail" pada usulan tertentu
+    B->>KC: GET /kegiatan/{id}
+    KC->>KM: find(id)
+    KM->>DB: SELECT * FROM kegiatans WHERE id = ?
+    DB-->>KM: Kegiatan data
+    
+    KC->>AH: where('kegiatan_id', id)->get()
+    AH->>DB: SELECT * FROM approval_histories<br/>WHERE kegiatan_id = ?
+    DB-->>AH: History records
+    AH-->>KC: Collection histories
+    
+    KC-->>B: View dengan data + histories
+    B-->>P: Tampilkan detail + approval history
+    
+    Note over P: Pembina review usulan<br/>Cek kelayakan kegiatan
+    
+    P->>B: Click "Setujui"
+    B->>KC: POST /kegiatan/{id}/approve
+    
+    Note over KC: Validasi approver
+    
+    KC->>KC: Check: Auth user adalah Pembina?
+    KC->>KM: Cek current_approver_role
+    KM->>DB: SELECT current_approver_role FROM kegiatans WHERE id = ?
+    DB-->>KM: current_approver_role = 'pembina_hima'
+    KM-->>KC: Pembina sesuai dengan current approver
+    
+    alt Approver tidak sesuai
+        KC-->>B: Error: "Belum waktunya Anda approve"
+        B-->>P: Tampilkan error
+    else Approver sesuai
+        Note over KC: Create approval history
+        
+        KC->>AH: Create approval record
+        activate AH
+        Note over AH: approver_user_id = Pembina ID<br/>approver_role = 'pembina_hima'<br/>action = 'disetujui'<br/>tahap = 'usulan'
+        AH->>DB: INSERT INTO approval_histories<br/>(kegiatan_id, approver_user_id,<br/>approver_role, action, tahap, approved_at)
+        DB-->>AH: Insert success
+        deactivate AH
+        
+        Note over KC: Update kegiatan ke approver berikutnya
+        
+        KC->>KM: Update current_approver_role
+        activate KM
+        Note over KM: Pembina approve → next: Kaprodi
+        KM->>DB: UPDATE kegiatans SET<br/>current_approver_role = 'kaprodi'<br/>WHERE id = ?
+        DB-->>KM: Update success
+        deactivate KM
+        
+        KC-->>B: Redirect to index
+        B-->>P: Success: "Usulan berhasil disetujui"
+    end
+    
+    Note over H,DB: SCENARIO 3: Kaprodi Approve
+    
+    participant K as 👤 Kaprodi
+    
+    K->>B: Filter usulan menunggu Kaprodi
+    Note over B,KC: (Sama seperti Pembina flow)
+    K->>B: Click "Setujui"
+    B->>KC: POST /kegiatan/{id}/approve
+    
+    KC->>AH: Create approval (role: kaprodi)
+    AH->>DB: INSERT approval history
+    DB-->>AH: Success
+    
+    KC->>KM: Update current_approver_role = 'wadek_iii'
+    KM->>DB: UPDATE kegiatans
+    DB-->>KM: Success
+    
+    KC-->>B: Redirect
+    B-->>K: Success: "Lanjut ke Wadek III"
+    
+    Note over H,DB: SCENARIO 4: Wadek Approve (Final)
+    
+    participant W as 👤 Wadek III
+    
+    W->>B: Filter usulan menunggu Wadek
+    W->>B: Click "Setujui"
+    B->>KC: POST /kegiatan/{id}/approve
+    
+    KC->>AH: Create approval (role: wadek_iii)
+    AH->>DB: INSERT approval history
+    DB-->>AH: Success
+    
+    Note over KC: Wadek approve = Pindah tahap!
+    
+    KC->>KM: Pindah ke tahap berikutnya
+    activate KM
+    Note over KM: Tahap 'usulan' → 'proposal'<br/>Status 'dikirim' → 'draft'<br/>current_approver_role → NULL
+    KM->>DB: UPDATE kegiatans SET<br/>tahap = 'proposal',<br/>status = 'draft',<br/>current_approver_role = NULL<br/>WHERE id = ?
+    DB-->>KM: Update success
+    deactivate KM
+    
+    KC-->>B: Redirect
+    B-->>W: Success: "Usulan approved, lanjut Proposal"
+    
+    Note over H: Hima mendapat notifikasi<br/>Usulan approved, silakan upload proposal

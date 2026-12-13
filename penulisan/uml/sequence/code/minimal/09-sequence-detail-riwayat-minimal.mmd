@@ -1,0 +1,29 @@
+sequenceDiagram
+    title Sequence Diagram - Detail Riwayat Kegiatan (Ultra-Minimal)
+    
+    actor U as User HIMA
+    participant V as View Detail Riwayat
+    participant C as KegiatanController
+    participant M as Model Kegiatan
+    
+    U->>V: klik lihat detail riwayat
+    V->>C: GET /kegiatan/{id}/riwayat
+    C->>C: Auth::user()
+    C->>C: user->isHima() || user->isPembina() || user->isKaprodi()
+    
+    alt beda prodi (non-wadek)
+        C->>C: kegiatan->prodi_id !== user->prodi_id
+        C-->>V: abort(403)
+        V-->>U: error 403
+    else akses valid
+        C->>M: kegiatan->load(['user', 'prodi', 'jenisKegiatan', 'jenisPendanaan', 'approvalHistories.approver', 'files'])
+        M-->>C: kembalikan data lengkap
+        
+        C->>C: approvalsByTahap = approvalHistories->groupBy('tahap')
+        Note over C: group approval: usulan, proposal, pendanaan, laporan
+        
+        C->>C: getFilesByTahap(proposal, pendanaan, laporan)
+        
+        C-->>V: return view('kegiatan.riwayat.show', compact(data))
+        V-->>U: tampilkan detail riwayat dengan timeline
+    end

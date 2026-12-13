@@ -58,14 +58,6 @@ class UserSeeder extends Seeder
             ]);
         }
 
-        // Wadek III (admin) - hanya 1 untuk semua prodi
-        User::create([
-            'name' => 'Wakil Dekan III',
-            'username' => 'wadek_iii',
-            'email' => 'wadek.iii@example.com',
-            'password' => Hash::make('password'),
-            'role_id' => $wadekRole->id,
-            'prodi_id' => null, // Wadek tidak terikat prodi tertentu
-        ]);
+        
     }
 }

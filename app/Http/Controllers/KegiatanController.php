@@ -263,7 +263,7 @@ class KegiatanController extends Controller
         ]);
 
         try {
-            Kegiatan::create([
+            $kegiatan = Kegiatan::create([
                 'user_id' => $user->id,
                 'prodi_id' => $user->prodi_id,
                 'nama_kegiatan' => $request->nama_kegiatan,
@@ -277,6 +277,25 @@ class KegiatanController extends Controller
                 'status' => 'draft',
                 'current_approver_role' => null,
             ]);
+
+            // Upload file SK
+            if ($request->hasFile('file_sk')) {
+                $file = $request->file('file_sk');
+                $originalName = $file->getClientOriginalName();
+                $fileName = $kegiatan->id . '_sk_' . time() . '.pdf';
+                $filePath = $file->storeAs('sk_usulan', $fileName, 'public');
+
+                KegiatanFile::create([
+                    'kegiatan_id' => $kegiatan->id,
+                    'tahap' => 'sk_usulan',
+                    'file_name' => $originalName,
+                    'file_path' => $filePath,
+                    'file_size' => $file->getSize(),
+                    'file_type' => $file->getClientMimeType(),
+                    'uploaded_by' => $user->id,
+                    'uploaded_at' => now(),
+                ]);
+            }
 
             return redirect()->route('kegiatan.index')
                 ->with('success', 'Usulan kegiatan berhasil dibuat. Silakan submit untuk proses persetujuan.');
@@ -358,9 +377,47 @@ class KegiatanController extends Controller
             'jenis_pendanaan_id' => 'required|exists:jenis_pendanaans,id',
             'tanggal_mulai' => 'required|date',
             'tanggal_akhir' => 'required|date|after_or_equal:tanggal_mulai',
+            'file_sk' => 'nullable|mimes:pdf|max:5120', // Opsional untuk replace
+        ], [
+            'file_sk.mimes' => 'SK harus berformat PDF',
+            'file_sk.max' => 'Ukuran SK maksimal 5MB',
         ]);
 
         try {
+            // Cek jika ada file SK baru untuk replace
+            if ($request->hasFile('file_sk')) {
+                // Hanya bisa update SK di tahap usulan
+                if ($kegiatan->tahap !== 'usulan') {
+                    return redirect()->back()->with('error', 'SK hanya dapat diubah pada tahap usulan.');
+                }
+
+                // Hapus file lama jika ada
+                $oldSkFile = $kegiatan->getSkUsulanFile();
+                if ($oldSkFile) {
+                    if (Storage::disk('public')->exists($oldSkFile->file_path)) {
+                        Storage::disk('public')->delete($oldSkFile->file_path);
+                    }
+                    $oldSkFile->delete();
+                }
+
+                // Upload file baru
+                $file = $request->file('file_sk');
+                $originalName = $file->getClientOriginalName();
+                $fileName = $kegiatan->id . '_sk_' . time() . '.pdf';
+                $filePath = $file->storeAs('sk_usulan', $fileName, 'public');
+
+                KegiatanFile::create([
+                    'kegiatan_id' => $kegiatan->id,
+                    'tahap' => 'sk_usulan',
+                    'file_name' => $originalName,
+                    'file_path' => $filePath,
+                    'file_size' => $file->getSize(),
+                    'file_type' => $file->getClientMimeType(),
+                    'uploaded_by' => $user->id,
+                    'uploaded_at' => now(),
+                ]);
+            }
+
             $kegiatan->update([
                 'nama_kegiatan' => $request->nama_kegiatan,
                 'deskripsi_kegiatan' => $request->deskripsi_kegiatan,
@@ -592,7 +649,7 @@ class KegiatanController extends Controller
                 $redirectTahap = match($currentTahap ?? $kegiatan->tahap) {
                     'usulan' => 'kegiatan.index',
                     'proposal' => 'kegiatan.proposal.index',
-                    'pendanaan' => 'kegiatan.pendanaan.index',
+                    'pendanaan' => 'kegiatan.proposal.index',
                     'laporan' => 'kegiatan.index',
                     default => 'kegiatan.index',
                 };
@@ -602,7 +659,7 @@ class KegiatanController extends Controller
                 $redirectRoute = match($kegiatan->tahap) {
                     'usulan' => 'kegiatan.show',
                     'proposal' => 'kegiatan.proposal.show',
-                    'pendanaan' => 'kegiatan.pendanaan.show',
+                    'pendanaan' => 'kegiatan.proposal.show',
                     'laporan' => 'kegiatan.laporan.show',
                     default => 'kegiatan.show',
                 };
@@ -638,9 +695,16 @@ class KegiatanController extends Controller
         $user = Auth::user();
         $userRole = $user->role->name;
 
+        // Validasi: terima 'komentar_revisi' (dari proposal/laporan) atau 'comment' (dari usulan)
         $request->validate([
-            'comment' => 'required|string',
+            'komentar_revisi' => 'nullable|string',
+            'comment' => 'nullable|string',
         ]);
+
+        // Pastikan minimal salah satu field ada
+        if (empty($request->komentar_revisi) && empty($request->comment)) {
+            return redirect()->back()->with('error', 'Komentar revisi wajib diisi.');
+        }
 
         // Super Admin dan Admin dapat meminta revisi tanpa pembatasan
         $isSuperAdminOrAdmin = $user->isSuperAdmin() || $user->isRegularAdmin();
@@ -667,6 +731,9 @@ class KegiatanController extends Controller
                 $effectiveRole = $kegiatan->current_approver_role ?? 'pembina_hima';
             }
             
+            // Prioritaskan komentar_revisi (untuk proposal/laporan), fallback ke comment (untuk usulan)
+            $komentarRevisi = $request->komentar_revisi ?? $request->comment;
+            
             // Record approval history
             ApprovalHistory::create([
                 'kegiatan_id' => $kegiatan->id,
@@ -674,7 +741,8 @@ class KegiatanController extends Controller
                 'approver_role' => $effectiveRole,
                 'tahap' => $kegiatan->tahap,
                 'action' => 'revisi',
-                'comment' => $request->comment,
+                'comment' => $komentarRevisi,
+                'komentar_revisi' => $komentarRevisi,
                 'approved_at' => now(),
             ]);
 
@@ -688,7 +756,7 @@ class KegiatanController extends Controller
             $redirectRoute = match($kegiatan->tahap) {
                 'usulan' => 'kegiatan.show',
                 'proposal' => 'kegiatan.proposal.show',
-                'pendanaan' => 'kegiatan.pendanaan.show',
+                'pendanaan' => 'kegiatan.proposal.show',
                 'laporan' => 'kegiatan.laporan.show',
                 default => 'kegiatan.show',
             };
@@ -778,7 +846,7 @@ class KegiatanController extends Controller
             $redirectRoute = match($kegiatan->tahap) {
                 'usulan' => 'kegiatan.show',
                 'proposal' => 'kegiatan.proposal.show',
-                'pendanaan' => 'kegiatan.pendanaan.show',
+                'pendanaan' => 'kegiatan.proposal.show',
                 'laporan' => 'kegiatan.laporan.show',
                 default => 'kegiatan.show',
             };
@@ -791,7 +859,15 @@ class KegiatanController extends Controller
     }
 
     /**
-     * Show proposal detail with file viewer
+     * Show unified proposal & RAB detail page with file viewer
+     * 
+     * Halaman unified yang menggabungkan proposal dan RAB:
+     * - Informasi Kegiatan (readonly)
+     * - Rencana Anggaran (input form untuk total_dana_diajukan & catatan_anggaran)
+     * - Dokumen Proposal (file upload/display)
+     * - Dokumen RAB (file upload/display)
+     * - Komentar & Revisi (jika ada revisi)
+     * - Riwayat Persetujuan
      */
     public function showProposal(Kegiatan $kegiatan)
     {
@@ -809,80 +885,52 @@ class KegiatanController extends Controller
         }
 
         // Load relationships
-        $kegiatan->load(['jenisKegiatan', 'jenisPendanaan']);
+        $kegiatan->load(['jenisKegiatan', 'jenisPendanaan', 'user', 'prodi', 'approvalHistories.approver']);
 
         // Get proposal file
-        $proposalFile = $kegiatan->getFileByTahap('proposal');
+        $proposalFile = $kegiatan->getProposalFile();
+        
+        // Get RAB file
+        $rabFile = $kegiatan->getRabFile();
+        
+        // Get SK Usulan file
+        $skUsulanFile = $kegiatan->getSkUsulanFile();
+        
+        // Get latest revision if any
+        $latestRevision = $kegiatan->getLatestRevision();
 
-        return view('kegiatan.proposal.show', compact('kegiatan', 'proposalFile'));
+        return view('kegiatan.proposal.show', compact('kegiatan', 'proposalFile', 'rabFile', 'skUsulanFile', 'latestRevision'));
     }
 
     /**
-     * Show upload proposal form (untuk upload pertama kali atau revisi)
-     */
-    public function uploadProposalForm(Kegiatan $kegiatan)
-    {
-        $user = Auth::user();
-
-        // Hanya Hima pemilik yang bisa upload
-        if (!$user->isHima() || $kegiatan->user_id !== $user->id) {
-            abort(403, 'Anda tidak memiliki akses untuk mengupload proposal.');
-        }
-
-        // Cek kondisi upload:
-        // 1. Sudah di tahap proposal dengan status draft (pertama kali setelah usulan approved)
-        // 2. Sudah di tahap proposal dengan status revision (upload ulang)
-
-        $canUpload = false;
-
-        if ($kegiatan->tahap === 'proposal' && in_array($kegiatan->status, ['draft', 'revisi'])) {
-            $canUpload = true;
-        }
-
-        if (!$canUpload) {
-            return redirect()->back()->with('error', 'Proposal hanya dapat diupload pada tahap proposal dengan status draft atau revision.');
-        }
-
-        // Get last revision comment if exists
-        $lastRevision = ApprovalHistory::where('kegiatan_id', $kegiatan->id)
-            ->where('tahap', 'proposal')
-            ->where('action', 'revisi')
-            ->latest()
-            ->first();
-
-        // Get existing proposal file if any
-        $existingFile = $kegiatan->getFileByTahap('proposal');
-
-        return view('kegiatan.proposal.upload', compact('kegiatan', 'lastRevision', 'existingFile'));
-    }
-
-    /**
-     * Menyimpan file proposal yang diupload oleh Hima
+     * Store/update proposal and RAB data (unified)
      * 
-     * File upload workflow:
-     * 1. Hima upload file PDF proposal (max 5MB)
-     * 2. File disimpan ke storage/app/public/proposals/
-     * 3. Nama file: {kegiatan_id}_proposal_{timestamp}.pdf
-     * 4. Record disimpan ke kegiatan_files table dengan tahap='proposal'
+     * Handles:
+     * 1. Budget input (total_dana_diajukan, catatan_anggaran)
+     * 2. Proposal file upload (PDF, max 10MB)
+     * 3. RAB file upload (PDF/Excel, max 10MB)
+     * 4. Tanggapan Hima untuk revisi (jika ada)
+     * 
+     * Workflow:
+     * - Hima upload file PDF proposal (max 10MB)
+     * - Hima upload file PDF/Excel RAB (max 10MB)
+     * - File disimpan ke storage/app/public/proposals/ dan storage/app/public/rab/
+     * - Nama file: {kegiatan_id}_{type}_{timestamp}.{ext}
+     * - Record disimpan ke kegiatan_files table
      * 
      * Security checks:
      * - Hanya Hima pemilik kegiatan yang bisa upload
      * - Status harus 'draft' atau 'revisi'
-     * - File type restricted to PDF only
-     * - File size maximum 5MB (5120 KB)
+     * - File type restricted to PDF (proposal) dan PDF/Excel (RAB)
      * 
      * Re-upload scenario (revisi):
      * - File lama dihapus dari storage
      * - Record lama dihapus dari database
      * - File baru disimpan dengan nama baru
      * 
-     * Catatan: Status TIDAK berubah saat upload
-     * - Upload file = simpan saja, belum submit
-     * - Hima harus klik tombol 'Submit' setelah upload untuk mulai approval
-     * 
-     * @param Request $request - File upload dengan field 'file' (PDF, max 5MB)
-     * @param Kegiatan $kegiatan - Kegiatan yang akan diupload proposalnya
-     * @return RedirectResponse
+     * Catatan: Status TIDAK berubah saat save draft
+     * - Save draft = simpan saja, belum submit
+     * - Hima harus klik tombol 'Submit' untuk mulai approval
      */
     public function storeProposal(Request $request, Kegiatan $kegiatan)
     {
@@ -892,56 +940,150 @@ class KegiatanController extends Controller
             return redirect()->back()->with('error', 'Anda tidak memiliki akses.');
         }
 
-        $request->validate([
-            'file' => 'required|mimes:pdf|max:5120', // 5MB max
-        ], [
-            'file.required' => 'File proposal wajib diupload.',
-            'file.mimes' => 'File harus berformat PDF.',
-            'file.max' => 'Ukuran file maksimal 5MB.',
-        ]);
+        // Validasi input
+        $rules = [
+            'total_dana_diajukan' => 'nullable|numeric|min:0',
+            'catatan_anggaran' => 'nullable|string',
+            'file_proposal' => 'nullable|mimes:pdf|max:10240', // 10MB max
+            'file_rab' => 'nullable|mimes:pdf,xlsx,xls|max:10240', // 10MB max
+            'tanggapan_hima' => 'nullable|string', // Tanggapan untuk revisi
+        ];
+
+        $messages = [
+            'total_dana_diajukan.numeric' => 'Total dana harus berupa angka.',
+            'total_dana_diajukan.min' => 'Total dana tidak boleh negatif.',
+            'file_proposal.mimes' => 'File proposal harus berformat PDF.',
+            'file_proposal.max' => 'Ukuran file proposal maksimal 10MB.',
+            'file_rab.mimes' => 'File RAB harus berformat PDF, Excel (.xlsx/.xls).',
+            'file_rab.max' => 'Ukuran file RAB maksimal 10MB.',
+        ];
+
+        $request->validate($rules, $messages);
 
         try {
-            $file = $request->file('file');
-            $originalName = $file->getClientOriginalName();
-            $fileName = $kegiatan->id . '_proposal_' . time() . '.pdf';
-            $filePath = $file->storeAs('proposals', $fileName, 'public');
+            // Update budget fields
+            $kegiatan->update([
+                'total_dana_diajukan' => $request->total_dana_diajukan,
+                'catatan_anggaran' => $request->catatan_anggaran,
+            ]);
 
-            // Jika revisi, hapus file lama (opsional - bisa juga keep untuk history)
-            if ($kegiatan->tahap === 'proposal' && $kegiatan->status === 'revisi') {
-                $oldFile = $kegiatan->getFileByTahap('proposal');
-                if ($oldFile && Storage::disk('public')->exists($oldFile->file_path)) {
-                    Storage::disk('public')->delete($oldFile->file_path);
-                    $oldFile->delete();
+            // Handle Proposal file upload
+            if ($request->hasFile('file_proposal')) {
+                $file = $request->file('file_proposal');
+                $originalName = $file->getClientOriginalName();
+                $fileName = $kegiatan->id . '_proposal_' . time() . '.pdf';
+                $filePath = $file->storeAs('proposals', $fileName, 'public');
+
+                // Jika revisi, hapus file lama
+                if ($kegiatan->tahap === 'proposal' && $kegiatan->status === 'revisi') {
+                    $oldFile = $kegiatan->getProposalFile();
+                    if ($oldFile && Storage::disk('public')->exists($oldFile->file_path)) {
+                        Storage::disk('public')->delete($oldFile->file_path);
+                        $oldFile->delete();
+                    }
+                }
+
+                // Create file record
+                KegiatanFile::create([
+                    'kegiatan_id' => $kegiatan->id,
+                    'tahap' => 'proposal',
+                    'file_name' => $originalName,
+                    'file_path' => $filePath,
+                    'file_size' => $file->getSize(),
+                    'file_type' => $file->getClientMimeType(),
+                    'uploaded_by' => $user->id,
+                    'uploaded_at' => now(),
+                ]);
+            }
+
+            // Handle RAB file upload
+            if ($request->hasFile('file_rab')) {
+                $file = $request->file('file_rab');
+                $originalName = $file->getClientOriginalName();
+                $extension = $file->getClientOriginalExtension();
+                $fileName = $kegiatan->id . '_rab_' . time() . '.' . $extension;
+                $filePath = $file->storeAs('rab', $fileName, 'public');
+
+                // Jika revisi, hapus file lama
+                if ($kegiatan->tahap === 'proposal' && $kegiatan->status === 'revisi') {
+                    $oldFile = $kegiatan->getRabFile();
+                    if ($oldFile && Storage::disk('public')->exists($oldFile->file_path)) {
+                        Storage::disk('public')->delete($oldFile->file_path);
+                        $oldFile->delete();
+                    }
+                }
+
+                // Create file record (note: tahap='pendanaan' untuk backward compatibility dengan existing data)
+                KegiatanFile::create([
+                    'kegiatan_id' => $kegiatan->id,
+                    'tahap' => 'pendanaan',
+                    'file_name' => $originalName,
+                    'file_path' => $filePath,
+                    'file_size' => $file->getSize(),
+                    'file_type' => $file->getClientMimeType(),
+                    'uploaded_by' => $user->id,
+                    'uploaded_at' => now(),
+                ]);
+            }
+
+            // Handle tanggapan hima untuk revisi
+            if ($request->filled('tanggapan_hima')) {
+                $latestRevision = $kegiatan->getLatestRevision();
+                if ($latestRevision) {
+                    $latestRevision->update([
+                        'tanggapan_hima' => $request->tanggapan_hima,
+                    ]);
                 }
             }
 
-            // Create file record
-            KegiatanFile::create([
-                'kegiatan_id' => $kegiatan->id,
-                'tahap' => 'proposal',
-                'file_name' => $originalName,
-                'file_path' => $filePath,
-                'file_size' => $file->getSize(),
-                'file_type' => $file->getClientMimeType(),
-                'uploaded_by' => $user->id,
-                'uploaded_at' => now(),
-            ]);
+            // Check if user wants to submit after saving
+            if ($request->has('submit_proposal') && $request->submit_proposal == '1') {
+                // Validate that both files exist
+                $proposalFile = $kegiatan->getProposalFile();
+                $rabFile = $kegiatan->getRabFile();
+                
+                if (!$proposalFile || !$rabFile) {
+                    return redirect()->route('kegiatan.proposal.show', $kegiatan)
+                        ->with('error', 'Data berhasil disimpan, namun kedua file (Proposal dan RAB) harus diupload sebelum dapat diajukan.');
+                }
+                
+                // Submit proposal
+                $updateData = ['status' => 'dikirim'];
 
-            // Status tidak perlu diubah saat upload
-            // Status tetap 'draft' atau 'revisi' sampai user klik Submit
-            // Ini penting agar approver masih bisa melihat kegiatan yang diminta revisi
+                if ($kegiatan->status === 'draft') {
+                    $updateData['current_approver_role'] = 'pembina_hima';
+                    $message = 'Data berhasil disimpan dan proposal telah diajukan. Menunggu persetujuan Pembina Hima.';
+                } else {
+                    // Re-submit setelah revisi
+                    $approverName = match ($kegiatan->current_approver_role) {
+                        'pembina_hima' => 'Pembina Hima',
+                        'kaprodi' => 'Kaprodi',
+                        'wadek_iii' => 'Wadek III',
+                        default => 'Approver',
+                    };
+                    $message = "Data berhasil disimpan dan proposal telah diajukan ulang. Menunggu persetujuan {$approverName}.";
+                }
+
+                $kegiatan->update($updateData);
+
+                return redirect()->route('kegiatan.proposal.show', $kegiatan)
+                    ->with('success', $message);
+            }
 
             return redirect()->route('kegiatan.proposal.show', $kegiatan)
-                ->with('success', 'Proposal berhasil diupload! Silakan submit untuk proses persetujuan.');
+                ->with('success', 'Data proposal dan RAB berhasil disimpan! Silakan upload file jika belum, kemudian ajukan untuk proses persetujuan.');
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Gagal mengupload proposal: ' . $e->getMessage());
+                ->with('error', 'Gagal menyimpan data: ' . $e->getMessage());
         }
     }
 
     /**
-     * Submit proposal for approval
+     * Submit proposal and RAB for approval
+     * 
+     * Validates that both proposal and RAB files have been uploaded before allowing submission.
+     * Once submitted, status changes to 'dikirim' and enters approval workflow.
      */
     public function submitProposal(Kegiatan $kegiatan)
     {
@@ -955,10 +1097,16 @@ class KegiatanController extends Controller
             return redirect()->back()->with('error', 'Proposal tidak dapat disubmit.');
         }
 
-        // Check if proposal file exists
-        $proposalFile = $kegiatan->getFileByTahap('proposal');
+        // Check if both proposal and RAB files exist
+        $proposalFile = $kegiatan->getProposalFile();
+        $rabFile = $kegiatan->getRabFile();
+        
         if (!$proposalFile) {
             return redirect()->back()->with('error', 'Harap upload file proposal terlebih dahulu.');
+        }
+        
+        if (!$rabFile) {
+            return redirect()->back()->with('error', 'Harap upload file RAB (Rencana Anggaran Biaya) terlebih dahulu.');
         }
 
         // Logic sama seperti submit usulan
@@ -966,7 +1114,7 @@ class KegiatanController extends Controller
 
         if ($kegiatan->status === 'draft') {
             $updateData['current_approver_role'] = 'pembina_hima';
-            $message = 'Proposal berhasil disubmit. Menunggu persetujuan Pembina Hima.';
+            $message = 'Proposal dan RAB berhasil disubmit. Menunggu persetujuan Pembina Hima.';
         } else {
             // Re-submit setelah revisi
             $approverName = match ($kegiatan->current_approver_role) {
@@ -975,7 +1123,7 @@ class KegiatanController extends Controller
                 'wadek_iii' => 'Wadek III',
                 default => 'Approver',
             };
-            $message = "Proposal berhasil disubmit ulang. Menunggu persetujuan {$approverName}.";
+            $message = "Proposal dan RAB berhasil disubmit ulang. Menunggu persetujuan {$approverName}.";
         }
 
         $kegiatan->update($updateData);
@@ -1017,119 +1165,10 @@ class KegiatanController extends Controller
         }
     }
 
-    // ==================== PENDANAAN KEGIATAN ====================
-
     /**
-     * Display a listing of pendanaan (RAB stage).
-     * PENTING: Hanya tampilkan pendanaan yang BELUM selesai disetujui
-     * Pendanaan yang sudah disetujui penuh akan pindah ke tahap laporan (otomatis)
+     * Delete RAB file
      */
-    public function indexPendanaan()
-    {
-        $user = Auth::user();
-
-        // Base query - HANYA pendanaan yang belum selesai
-        // Exclude: ditolak DAN disetujui (sudah pindah ke laporan)
-        $query = Kegiatan::with(['user', 'prodi', 'jenisKegiatan', 'jenisPendanaan', 'approvalHistories.approver', 'files'])
-            ->where('tahap', 'pendanaan')
-            ->whereNotIn('status', ['ditolak', 'disetujui']) // Yang disetujui sudah pindah tahap
-            ->whereDoesntHave('approvalHistories', function($q) {
-                $q->where('action', 'ditolak');
-            });
-
-        // Filter kegiatan tahap pendanaan dengan progressive visibility
-        if ($user->isSuperAdmin() || $user->isRegularAdmin()) {
-            // Super Admin dan Admin melihat SEMUA pendanaan dari SEMUA prodi yang masih dalam proses
-            // No additional filter needed
-        } elseif ($user->isHima()) {
-            // Hima melihat semua pendanaan yang dia buat (draft, dikirim, revisi)
-            $query->where('user_id', $user->id);
-        } elseif ($user->isPembina()) {
-            // Pembina melihat pendanaan prodi mereka yang sudah disubmit (tidak termasuk draft)
-            $query->where('prodi_id', $user->prodi_id)
-                ->whereIn('status', ['dikirim', 'revisi']);
-        } elseif ($user->isKaprodi()) {
-            // Kaprodi melihat pendanaan yang sudah disetujui Pembina (menunggu approval kaprodi)
-            $query->where('prodi_id', $user->prodi_id)
-                ->where('status', 'dikirim')
-                ->whereHas('approvalHistories', function($q) {
-                    $q->where('approver_role', 'pembina_hima')
-                      ->where('tahap', 'pendanaan')
-                      ->where('action', 'disetujui');
-                });
-        } elseif ($user->isWadek()) {
-            // Wadek melihat pendanaan yang sudah disetujui Kaprodi (menunggu approval wadek)
-            $query->where('status', 'dikirim')
-                ->whereHas('approvalHistories', function($q) {
-                    $q->where('approver_role', 'kaprodi')
-                      ->where('tahap', 'pendanaan')
-                      ->where('action', 'disetujui');
-                });
-        } else {
-            $kegiatans = collect();
-            return view('kegiatan.pendanaan.index', compact('kegiatans'));
-        }
-
-        // Apply ordering
-        $query->latest();
-
-        // Handle pagination
-        $perPage = request('per_page', 10);
-        if ($perPage === 'all') {
-            $kegiatans = $query->get();
-        } else {
-            $kegiatans = $query->paginate((int)$perPage)->appends(request()->query());
-        }
-
-        return view('kegiatan.pendanaan.index', compact('kegiatans'));
-    }
-
-    /**
-     * Display the specified pendanaan detail.
-     */
-    public function showPendanaan(Kegiatan $kegiatan)
-    {
-        $user = Auth::user();
-
-        // Cek apakah kegiatan sudah pernah sampai tahap pendanaan
-        $validTahap = in_array($kegiatan->tahap, ['pendanaan', 'laporan']);
-        if (!$validTahap) {
-            return redirect()->route('kegiatan.pendanaan.index')
-                ->with('error', 'Kegiatan ini belum masuk tahap pendanaan.');
-        }
-
-        // Check access
-        $hasAccess = false;
-        if ($user->isSuperAdmin() || $user->isRegularAdmin()) {
-            $hasAccess = true;
-        } elseif ($user->isHima() && $kegiatan->user_id === $user->id) {
-            $hasAccess = true;
-        } elseif ($user->isPembina() && $kegiatan->prodi_id === $user->prodi_id) {
-            $hasAccess = true;
-        } elseif ($user->isKaprodi() && $kegiatan->prodi_id === $user->prodi_id) {
-            $hasAccess = in_array($kegiatan->current_approver_role, ['kaprodi', 'wadek_iii', 'completed']);
-        } elseif ($user->isWadek()) {
-            $hasAccess = in_array($kegiatan->current_approver_role, ['wadek_iii', 'completed']);
-        }
-
-        if (!$hasAccess) {
-            return redirect()->route('kegiatan.pendanaan.index')
-                ->with('error', 'Anda tidak memiliki akses untuk melihat pendanaan ini.');
-        }
-
-        $kegiatan->load(['user', 'prodi', 'jenisKegiatan', 'jenisPendanaan', 'approvalHistories' => function ($query) {
-            $query->where('tahap', 'pendanaan')->with('approver')->orderBy('created_at', 'asc');
-        }, 'files']);
-
-        $rabFile = $kegiatan->getFileByTahap('pendanaan');
-
-        return view('kegiatan.pendanaan.show', compact('kegiatan', 'rabFile'));
-    }
-
-    /**
-     * Show the form for uploading RAB.
-     */
-    public function uploadPendanaanForm(Kegiatan $kegiatan)
+    public function deleteRab(Kegiatan $kegiatan, KegiatanFile $file)
     {
         $user = Auth::user();
 
@@ -1137,155 +1176,7 @@ class KegiatanController extends Controller
             return redirect()->back()->with('error', 'Anda tidak memiliki akses.');
         }
 
-        // Cek kondisi upload:
-        // 1. Sudah di tahap pendanaan dengan status draft (pertama kali setelah proposal approved)
-        // 2. Sudah di tahap pendanaan dengan status revision (upload ulang)
-
-        $canUpload = false;
-
-        if ($kegiatan->tahap === 'pendanaan' && in_array($kegiatan->status, ['draft', 'revisi'])) {
-            $canUpload = true;
-        }
-
-        if (!$canUpload) {
-            return redirect()->back()->with('error', 'RAB hanya dapat diupload pada tahap pendanaan dengan status draft atau revision.');
-        }
-
-        // Get last revision comment if exists
-        $lastRevision = ApprovalHistory::where('kegiatan_id', $kegiatan->id)
-            ->where('tahap', 'pendanaan')
-            ->where('action', 'revisi')
-            ->latest()
-            ->first();
-
-        // Get existing RAB file if any
-        $existingFile = $kegiatan->getFileByTahap('pendanaan');
-
-        return view('kegiatan.pendanaan.upload', compact('kegiatan', 'lastRevision', 'existingFile'));
-    }
-
-    /**
-     * Store the uploaded RAB file.
-     */
-    public function storePendanaan(Request $request, Kegiatan $kegiatan)
-    {
-        $user = Auth::user();
-
-        if (!$user->isHima() || $kegiatan->user_id !== $user->id) {
-            return redirect()->back()->with('error', 'Anda tidak memiliki akses.');
-        }
-
-        $request->validate([
-            'total_anggaran' => 'required|numeric|min:0',
-            'file_rab' => 'required|file|mimes:pdf|max:5120', // 5MB
-        ], [
-            'total_anggaran.required' => 'Total anggaran wajib diisi.',
-            'total_anggaran.numeric' => 'Total anggaran harus berupa angka.',
-            'total_anggaran.min' => 'Total anggaran tidak boleh negatif.',
-            'file_rab.required' => 'File RAB wajib diupload.',
-            'file_rab.mimes' => 'File RAB harus berformat PDF.',
-            'file_rab.max' => 'Ukuran file RAB maksimal 5MB.',
-        ]);
-
-        try {
-            // Delete old file if exists (re-upload scenario)
-            $existingFile = $kegiatan->getFileByTahap('pendanaan');
-            if ($existingFile) {
-                if (Storage::disk('public')->exists($existingFile->file_path)) {
-                    Storage::disk('public')->delete($existingFile->file_path);
-                }
-                $existingFile->delete();
-            }
-
-            // Store new file
-            $file = $request->file('file_rab');
-            $fileName = time() . '_' . str_replace(' ', '_', $file->getClientOriginalName());
-            $filePath = $file->storeAs('pendanaan', $fileName, 'public');
-
-            // Create file record
-            KegiatanFile::create([
-                'kegiatan_id' => $kegiatan->id,
-                'uploaded_by' => $user->id,
-                'tahap' => 'pendanaan',
-                'file_name' => $file->getClientOriginalName(),
-                'file_path' => $filePath,
-                'file_size' => $file->getSize(),
-                'file_type' => $file->getClientMimeType(),
-                'uploaded_at' => now(),
-            ]);
-
-            // Update total anggaran
-            // Status tidak perlu diubah saat upload (tetap draft atau revision)
-            // Status baru berubah ke 'dikirim' saat user klik tombol Submit
-            $kegiatan->update(['total_anggaran' => $request->total_anggaran]);
-
-            return redirect()->route('kegiatan.pendanaan.show', $kegiatan)
-                ->with('success', 'File RAB berhasil diupload. Silakan submit untuk persetujuan.');
-        } catch (\Exception $e) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Gagal mengupload file: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Submit pendanaan for approval.
-     */
-    public function submitPendanaan(Kegiatan $kegiatan)
-    {
-        $user = Auth::user();
-
-        if (!$user->isHima() || $kegiatan->user_id !== $user->id) {
-            return redirect()->back()->with('error', 'Anda tidak memiliki akses.');
-        }
-
-        if ($kegiatan->tahap !== 'pendanaan') {
-            return redirect()->back()->with('error', 'Kegiatan belum masuk tahap pendanaan.');
-        }
-
-        if (!in_array($kegiatan->status, ['draft', 'revisi'])) {
-            return redirect()->back()->with('error', 'Pendanaan sudah dalam proses persetujuan.');
-        }
-
-        // Check if RAB file exists
-        $rabFile = $kegiatan->getFileByTahap('pendanaan');
-        if (!$rabFile) {
-            return redirect()->back()->with('error', 'Anda harus upload file RAB terlebih dahulu.');
-        }
-
-        $updateData = ['status' => 'dikirim'];
-
-        if ($kegiatan->status === 'draft') {
-            $updateData['current_approver_role'] = 'pembina_hima';
-            $message = 'RAB berhasil disubmit. Menunggu persetujuan Pembina Hima.';
-        } else {
-            // Re-submit setelah revisi
-            $approverName = match ($kegiatan->current_approver_role) {
-                'pembina_hima' => 'Pembina Hima',
-                'kaprodi' => 'Kaprodi',
-                'wadek_iii' => 'Wadek III',
-                default => 'Approver',
-            };
-            $message = "RAB berhasil disubmit ulang. Menunggu persetujuan {$approverName}.";
-        }
-
-        $kegiatan->update($updateData);
-
-        return redirect()->route('kegiatan.pendanaan.show', $kegiatan)->with('success', $message);
-    }
-
-    /**
-     * Delete pendanaan file
-     */
-    public function deletePendanaan(Kegiatan $kegiatan, KegiatanFile $file)
-    {
-        $user = Auth::user();
-
-        if (!$user->isHima() || $kegiatan->user_id !== $user->id) {
-            return redirect()->back()->with('error', 'Anda tidak memiliki akses.');
-        }
-
-        if ($kegiatan->tahap !== 'pendanaan' || $kegiatan->status !== 'draft') {
+        if ($kegiatan->tahap !== 'proposal' || $kegiatan->status !== 'draft') {
             return redirect()->back()->with('error', 'File tidak dapat dihapus karena sudah dalam proses persetujuan.');
         }
 
@@ -1298,17 +1189,48 @@ class KegiatanController extends Controller
             // Delete record
             $file->delete();
 
-            // Reset total anggaran tapi tetap di tahap pendanaan
-            $kegiatan->update([
-                'total_anggaran' => null,
-            ]);
-
-            return redirect()->route('kegiatan.pendanaan.show', $kegiatan)
+            return redirect()->route('kegiatan.proposal.show', $kegiatan)
                 ->with('success', 'File RAB berhasil dihapus.');
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'Gagal menghapus file: ' . $e->getMessage());
         }
     }
+
+    /**
+     * Download RAB file
+     */
+    public function downloadRab(KegiatanFile $file)
+    {
+        if (!Storage::disk('public')->exists($file->file_path)) {
+            abort(404, 'File tidak ditemukan');
+        }
+
+        return Storage::disk('public')->download($file->file_path, $file->file_name);
+    }
+
+    /**
+     * Preview RAB file (PDF only)
+     */
+    public function previewRab(KegiatanFile $file)
+    {
+        if (!Storage::disk('public')->exists($file->file_path)) {
+            abort(404, 'File tidak ditemukan');
+        }
+
+        // Only PDF can be previewed inline, Excel files should be downloaded
+        if ($file->file_type === 'application/pdf') {
+            return Storage::disk('public')->response($file->file_path);
+        }
+
+        // For non-PDF (Excel), redirect to download
+        return $this->downloadRab($file);
+    }
+
+    // ==================== PENDANAAN KEGIATAN ====================
+    // NOTE: Pendanaan (RAB) telah digabung dengan Proposal dalam satu halaman unified.
+    // Lihat methods: showProposal(), storeProposal(), submitProposal()
+    // RAB file operations: deleteRab(), downloadRab(), previewRab()
+    // Semua method pendanaan yang lama (index, show, upload, store, submit, delete) telah dihapus.
 
     /**
      * Display a listing of laporan only.
@@ -1405,36 +1327,14 @@ class KegiatanController extends Controller
     /**
      * Show form to upload laporan.
      */
+    /**
+     * Upload laporan form (deprecated, redirect to show)
+     */
     public function uploadLaporanForm(Kegiatan $kegiatan)
     {
-        $user = Auth::user();
-
-        // Only Hima who owns the kegiatan can upload
-        if (!$user->isHima() || $kegiatan->user_id !== $user->id) {
-            return redirect()->route('kegiatan.laporan.index')->with('error', 'Anda tidak memiliki akses untuk mengupload laporan.');
-        }
-
-        // Must be in laporan tahap
-        if ($kegiatan->tahap !== 'laporan') {
-            return redirect()->route('kegiatan.laporan.index')->with('error', 'Kegiatan belum masuk tahap laporan.');
-        }
-
-        // Can only upload if draft or revision
-        if (!in_array($kegiatan->status, ['draft', 'revisi'])) {
-            return redirect()->route('kegiatan.laporan.show', $kegiatan)
-                ->with('error', 'Laporan sudah disubmit dan sedang dalam proses persetujuan.');
-        }
-
-        $kegiatan->load(['user', 'prodi']);
-
-        // Get last revision comment if exists
-        $lastRevision = ApprovalHistory::where('kegiatan_id', $kegiatan->id)
-            ->where('tahap', 'laporan')
-            ->where('action', 'revisi')
-            ->latest()
-            ->first();
-
-        return view('kegiatan.laporan.upload', compact('kegiatan', 'lastRevision'));
+        // Redirect to show page (upload form is now integrated in show page)
+        return redirect()->route('kegiatan.laporan.show', $kegiatan)
+            ->with('info', 'Upload file LPJ langsung di halaman detail.');
     }
 
     /**
@@ -1454,45 +1354,88 @@ class KegiatanController extends Controller
             return redirect()->back()->with('error', 'Laporan tidak dapat diupload karena sudah dalam proses persetujuan.');
         }
 
-        $request->validate([
-            'file' => 'required|file|mimes:pdf|max:10240', // 10MB max
-        ], [
-            'file.required' => 'File LPJ wajib diupload.',
-            'file.mimes' => 'File harus berformat PDF.',
-            'file.max' => 'Ukuran file maksimal 10MB.',
-        ]);
+        // Check if file is being uploaded
+        $hasFile = $request->hasFile('file');
+        $existingFile = $kegiatan->getFileByTahap('laporan');
+
+        // Validate file only if provided
+        if ($hasFile) {
+            $request->validate([
+                'file' => 'required|file|mimes:pdf|max:10240', // 10MB max
+            ], [
+                'file.required' => 'File LPJ wajib diupload.',
+                'file.mimes' => 'File harus berformat PDF.',
+                'file.max' => 'Ukuran file maksimal 10MB.',
+            ]);
+        }
 
         try {
-            // Delete old file if exists
-            $oldFile = $kegiatan->getFileByTahap('laporan');
-            if ($oldFile) {
-                if (Storage::disk('public')->exists($oldFile->file_path)) {
-                    Storage::disk('public')->delete($oldFile->file_path);
+            // Only process file if uploaded
+            if ($hasFile) {
+                // Delete old file if exists
+                $oldFile = $existingFile;
+                if ($oldFile) {
+                    if (Storage::disk('public')->exists($oldFile->file_path)) {
+                        Storage::disk('public')->delete($oldFile->file_path);
+                    }
+                    $oldFile->delete();
                 }
-                $oldFile->delete();
+
+                // Store new file
+                $file = $request->file('file');
+                $filename = 'LPJ_' . $kegiatan->id . '_' . time() . '.pdf';
+                $path = $file->storeAs('laporan', $filename, 'public');
+
+                // Save to database
+                KegiatanFile::create([
+                    'kegiatan_id' => $kegiatan->id,
+                    'tahap' => 'laporan',
+                    'file_name' => $file->getClientOriginalName(),
+                    'file_path' => $path,
+                    'file_type' => $file->getClientMimeType(),
+                    'file_size' => $file->getSize(),
+                    'uploaded_by' => $user->id,
+                ]);
             }
 
-            // Store new file
-            $file = $request->file('file');
-            $filename = 'LPJ_' . $kegiatan->id . '_' . time() . '.pdf';
-            $path = $file->storeAs('laporan', $filename, 'public');
+            // Check if user wants to submit after saving
+            if ($request->has('submit_laporan') && $request->submit_laporan == '1') {
+                // Validate that file exists
+                $laporanFile = $kegiatan->getFileByTahap('laporan');
+                
+                if (!$laporanFile) {
+                    return redirect()->route('kegiatan.laporan.show', $kegiatan)
+                        ->with('error', 'Data berhasil disimpan, namun file LPJ harus diupload sebelum dapat diajukan.');
+                }
+                
+                // Submit laporan
+                $updateData = ['status' => 'dikirim'];
 
-            // Save to database
-            KegiatanFile::create([
-                'kegiatan_id' => $kegiatan->id,
-                'tahap' => 'laporan',
-                'file_name' => $file->getClientOriginalName(),
-                'file_path' => $path,
-                'file_type' => $file->getClientMimeType(),
-                'file_size' => $file->getSize(),
-                'uploaded_by' => $user->id,
-            ]);
+                if ($kegiatan->status === 'draft') {
+                    $updateData['current_approver_role'] = 'pembina_hima';
+                    $message = 'File LPJ berhasil disimpan dan laporan telah diajukan. Menunggu persetujuan Pembina Hima.';
+                } else {
+                    // Re-submit setelah revisi
+                    $approverName = match ($kegiatan->current_approver_role) {
+                        'pembina_hima' => 'Pembina Hima',
+                        'kaprodi' => 'Kaprodi',
+                        'wadek_iii' => 'Wadek III',
+                        default => 'Approver',
+                    };
+                    $message = "File LPJ berhasil disimpan dan laporan telah diajukan ulang. Menunggu persetujuan {$approverName}.";
+                }
+
+                $kegiatan->update($updateData);
+
+                return redirect()->route('kegiatan.laporan.show', $kegiatan)
+                    ->with('success', $message);
+            }
 
             // Status tidak perlu diubah saat upload
             // Status tetap 'draft' atau 'revisi' sampai user klik Submit
 
             return redirect()->route('kegiatan.laporan.show', $kegiatan)
-                ->with('success', 'File LPJ berhasil diupload. Silakan submit untuk proses persetujuan.');
+                ->with('success', 'File LPJ berhasil diupload. Silakan ajukan untuk proses persetujuan.');
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'Gagal mengupload file: ' . $e->getMessage());
         }
@@ -1796,5 +1739,90 @@ class KegiatanController extends Controller
         }
 
         return Storage::disk('public')->response($file->file_path);
+    }
+
+    /**
+     * Download file SK Usulan sebagai attachment
+     * 
+     * File path: storage/app/public/sk_usulan/{kegiatan_id}_sk_{timestamp}.pdf
+     * 
+     * @param KegiatanFile $file - Model binding dari route parameter
+     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException jika file tidak ada
+     */
+    public function downloadSkUsulan(KegiatanFile $file)
+    {
+        if (!Storage::disk('public')->exists($file->file_path)) {
+            abort(404, 'File tidak ditemukan');
+        }
+
+        return Storage::disk('public')->download($file->file_path, $file->file_name);
+    }
+
+    /**
+     * Preview file SK Usulan di browser (inline view atau new tab)
+     * 
+     * Menampilkan file PDF SK di browser.
+     * Desktop: Inline embed viewer
+     * Mobile: May trigger download (browser default)
+     * 
+     * @param KegiatanFile $file - Model binding dari route parameter
+     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException jika file tidak ada
+     */
+    public function previewSkUsulan(KegiatanFile $file)
+    {
+        if (!Storage::disk('public')->exists($file->file_path)) {
+            abort(404, 'File tidak ditemukan');
+        }
+
+        return Storage::disk('public')->response($file->file_path);
+    }
+
+    /**
+     * Delete file SK Usulan (hanya jika status draft dan tahap usulan)
+     * 
+     * Security checks:
+     * - Hanya Hima pemilik yang bisa delete
+     * - Kegiatan harus di tahap usulan dengan status draft
+     * - File harus milik kegiatan tersebut
+     * 
+     * @param Kegiatan $kegiatan - Kegiatan yang memiliki SK
+     * @param KegiatanFile $file - File SK yang akan dihapus
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function deleteSkUsulan(Kegiatan $kegiatan, KegiatanFile $file)
+    {
+        $user = Auth::user();
+
+        // Validate ownership
+        if (!$user->isHima() || $kegiatan->user_id !== $user->id) {
+            return redirect()->back()->with('error', 'Anda tidak memiliki akses.');
+        }
+
+        // Validate file belongs to kegiatan
+        if ($file->kegiatan_id !== $kegiatan->id || $file->tahap !== 'sk_usulan') {
+            return redirect()->back()->with('error', 'File tidak valid.');
+        }
+
+        // Hanya bisa delete jika di tahap usulan dengan status draft
+        if ($kegiatan->tahap !== 'usulan' || $kegiatan->status !== 'draft') {
+            return redirect()->back()->with('error', 'SK tidak dapat dihapus karena sudah dalam proses persetujuan.');
+        }
+
+        try {
+            // Delete file from storage
+            if (Storage::disk('public')->exists($file->file_path)) {
+                Storage::disk('public')->delete($file->file_path);
+            }
+
+            // Delete record
+            $file->delete();
+
+            return redirect()->route('kegiatan.edit', $kegiatan)
+                ->with('success', 'File SK berhasil dihapus.');
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Gagal menghapus file: ' . $e->getMessage());
+        }
     }
 }

@@ -17,6 +17,8 @@ class ApprovalHistory extends Model
         'tahap',
         'action',
         'comment',
+        'komentar_revisi',
+        'tanggapan_hima',
         'approved_at',
     ];
 

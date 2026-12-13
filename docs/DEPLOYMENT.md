@@ -4,6 +4,15 @@
 
 ---
 
+## 🎯 Pilihan Deployment
+
+Pilih panduan deployment sesuai jenis hosting Anda:
+
+- **📘 [cPanel Deployment](CPANEL-DEPLOYMENT.md)** - Untuk shared hosting dengan cPanel (recommended untuk pemula)
+- **📗 VPS/Dedicated Server** - Panduan di bawah ini untuk VPS/Dedicated dengan full access
+
+---
+
 ## 📋 Daftar Isi
 
 1. [Overview](#overview)

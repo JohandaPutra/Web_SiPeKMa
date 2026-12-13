@@ -186,6 +186,428 @@ php artisan serve    # http://localhost:8000
 php artisan pint    # Laravel Pint untuk formatting kode
 ```
 
+## Git Flow Workflow
+
+### Filosofi Git Flow untuk SiPeKMa
+
+Proyek ini menggunakan **Git Flow** sebagai strategi branching untuk memastikan development yang terstruktur, aman, dan mudah di-track. Git Flow memisahkan development aktif dari production code yang stabil.
+
+### Struktur Branch
+
+```
+main (production-ready, stable release)
+  │
+  └── develop (integration branch, latest development)
+       │
+       ├── feature/nama-fitur (fitur baru)
+       │   ├── feature/add-multi-level-approval
+       │   ├── feature/export-pdf-kegiatan
+       │   └── feature/notification-system
+       │
+       ├── bugfix/nama-bug (perbaikan non-urgent)
+       │   ├── bugfix/fix-datatable-pagination
+       │   └── bugfix/fix-validation-tanggal
+       │
+       ├── hotfix/nama-hotfix (perbaikan urgent di production)
+       │   └── hotfix/fix-critical-auth-bypass
+       │
+       └── release/vX.Y.Z (persiapan release)
+           └── release/v1.0.0
+```
+
+### Branch Naming Convention
+
+**Format**: `<type>/<short-description-kebab-case>`
+
+| Branch Type | Purpose | Naming | Base From | Merge To |
+|-------------|---------|--------|-----------|----------|
+| `main` | Production code | `main` | - | - |
+| `develop` | Development integration | `develop` | `main` | `main` |
+| `feature/*` | Fitur baru | `feature/add-approval-system` | `develop` | `develop` |
+| `bugfix/*` | Bug fix non-critical | `bugfix/fix-validation-error` | `develop` | `develop` |
+| `hotfix/*` | Critical production fix | `hotfix/fix-security-issue` | `main` | `main` + `develop` |
+| `release/*` | Release preparation | `release/v1.0.0` | `develop` | `main` + `develop` |
+
+**Contoh Branch Names:**
+```bash
+feature/add-multi-level-approval
+feature/export-kegiatan-pdf
+feature/email-notification
+bugfix/fix-datatable-sorting
+bugfix/fix-file-upload-validation
+hotfix/fix-auth-redirect
+release/v1.0.0
+release/v1.1.0-beta
+```
+
+### Alur Kerja Git Flow
+
+#### 1. **Feature Development** (Fitur Baru)
+
+**Kapan:** Menambah fitur baru, enhancement, atau perubahan fungsionalitas
+
+**Workflow:**
+```bash
+# 1. Pastikan develop up-to-date
+git checkout develop
+git pull origin develop
+
+# 2. Buat feature branch
+git checkout -b feature/add-approval-multi-level
+
+# 3. Development dengan iterasi commit
+git add .
+git commit -m "feat: tambah migration untuk approval_levels"
+git commit -m "feat: buat model dan relationship ApprovalLevel"
+git commit -m "feat: implementasi controller approval multi-level"
+git commit -m "feat: tambah view approval workflow"
+
+# 4. Push ke remote
+git push origin feature/add-approval-multi-level
+
+# 5. Buat Pull Request ke develop
+# (via GitHub/GitLab UI)
+
+# 6. Setelah review & approval, merge ke develop
+# 7. Hapus feature branch
+git branch -d feature/add-approval-multi-level
+```
+
+**Best Practices:**
+- ✅ Satu feature = satu branch
+- ✅ Commit sesering mungkin dengan message yang jelas
+- ✅ Test secara lokal sebelum push
+- ✅ Update dari develop secara berkala jika development lama
+- ✅ Jalankan `php artisan pint` sebelum commit
+- ❌ Jangan merge manual tanpa review
+- ❌ Jangan campur multiple features dalam satu branch
+
+#### 2. **Bug Fix** (Perbaikan Bug Non-Urgent)
+
+**Kapan:** Bug yang ditemukan di development, bukan di production
+
+**Workflow:**
+```bash
+# Sama seperti feature, tapi prefix bugfix/
+git checkout develop
+git checkout -b bugfix/fix-datatable-pagination
+# ... development ...
+git commit -m "fix: perbaiki pagination DataTable kegiatan"
+git push origin bugfix/fix-datatable-pagination
+# Pull Request ke develop
+```
+
+#### 3. **Hotfix** (Perbaikan Critical di Production)
+
+**Kapan:** Bug critical yang harus diperbaiki segera di production
+
+**Workflow:**
+```bash
+# 1. Branch dari main (bukan develop!)
+git checkout main
+git pull origin main
+git checkout -b hotfix/fix-security-vulnerability
+
+# 2. Fix bug dengan cepat
+git commit -m "hotfix: patch security vulnerability di auth"
+
+# 3. Push dan merge ke main
+git push origin hotfix/fix-security-vulnerability
+# Pull Request ke main
+
+# 4. Setelah merge ke main, WAJIB merge juga ke develop
+git checkout develop
+git merge hotfix/fix-security-vulnerability
+git push origin develop
+
+# 5. Tag release baru di main
+git checkout main
+git tag -a v1.0.1 -m "Hotfix: Security patch"
+git push origin v1.0.1
+```
+
+**⚠️ Critical Rules:**
+- Hotfix HARUS di-merge ke `main` DAN `develop`
+- Hotfix HARUS diberi version tag baru
+- Hotfix harus minimal testing dan maksimal cepat
+
+#### 4. **Release Preparation**
+
+**Kapan:** Siap release ke production, perlu final testing & cleanup
+
+**Workflow:**
+```bash
+# 1. Buat release branch dari develop
+git checkout develop
+git pull origin develop
+git checkout -b release/v1.0.0
+
+# 2. Cleanup & final touches
+# - Update version di composer.json, package.json
+# - Update CHANGELOG.md
+# - Final testing & bug fixes
+# - Update dokumentasi
+
+git commit -m "chore: bump version to 1.0.0"
+git commit -m "docs: update CHANGELOG for v1.0.0"
+git commit -m "fix: minor UI adjustment sebelum release"
+
+# 3. Merge ke main
+git checkout main
+git merge release/v1.0.0
+git tag -a v1.0.0 -m "Release version 1.0.0"
+git push origin main --tags
+
+# 4. Merge kembali ke develop
+git checkout develop
+git merge release/v1.0.0
+git push origin develop
+
+# 5. Hapus release branch
+git branch -d release/v1.0.0
+```
+
+### Commit Message Standards (Git Flow Context)
+
+**Format yang sudah ditetapkan di section Konvensi Bahasa tetap berlaku:**
+
+```bash
+<type>: <subjek ringkas dalam bahasa Indonesia>
+
+[body opsional dengan penjelasan detail]
+
+[footer opsional: Resolves #issue, Closes #issue]
+```
+
+**Tambahan untuk Git Flow:**
+
+| Context | Commit Type | Example |
+|---------|-------------|---------|
+| Feature branch | `feat` | `feat: tambah approval multi-level` |
+| Bugfix branch | `fix` | `fix: perbaiki validasi tanggal` |
+| Hotfix branch | `hotfix` | `hotfix: patch critical auth bug` |
+| Release branch | `chore`, `docs` | `chore: bump version to 1.0.0` |
+| Refactoring | `refactor` | `refactor: restructure approval logic` |
+| Performance | `perf` | `perf: optimasi query kegiatan` |
+
+**Contoh Commit di Feature Branch:**
+```bash
+# Commit pertama: setup
+git commit -m "feat: tambah migration approval_levels table"
+
+# Commit kedua: model
+git commit -m "feat: buat model ApprovalLevel dengan relationships"
+
+# Commit ketiga: business logic
+git commit -m "feat: implementasi logic approval bertingkat di controller"
+
+# Commit keempat: UI
+git commit -m "feat: tambah view approval workflow dengan stepper"
+
+# Commit kelima: testing
+git commit -m "test: tambah unit test untuk approval workflow"
+
+# Commit final: documentation
+git commit -m "docs: update API documentation untuk approval endpoint"
+```
+
+### Pull Request Guidelines
+
+**Sebelum membuat PR:**
+1. ✅ Jalankan `php artisan pint` untuk format code
+2. ✅ Jalankan `php artisan test` (jika ada tests)
+3. ✅ Test manual di browser untuk fitur yang diubah
+4. ✅ Update dokumentasi jika diperlukan
+5. ✅ Commit message sudah sesuai convention
+
+**Format PR Title:**
+```
+[FEATURE] Tambah Sistem Approval Multi-Level
+[BUGFIX] Perbaiki Validasi Tanggal Kegiatan
+[HOTFIX] Patch Security Vulnerability di Auth
+[RELEASE] Version 1.0.0
+```
+
+**Template PR Description:**
+```markdown
+## 📋 Deskripsi
+[Jelaskan apa yang diubah dan kenapa]
+
+## 🎯 Tujuan
+- [ ] Fitur A berfungsi dengan baik
+- [ ] Bug B sudah diperbaiki
+- [ ] Tidak ada error di console
+
+## 🔍 Detail Perubahan
+| File | Perubahan | Alasan |
+|------|-----------|--------|
+| Migration | Tambah tabel approvals | Menyimpan data approval |
+| Controller | Method approve() | Handle approval logic |
+
+## ✅ Testing Checklist
+- [ ] Manual testing di browser
+- [ ] Migration berhasil dijalankan
+- [ ] Tidak ada conflict dengan develop
+- [ ] Code sudah di-format dengan Pint
+
+## 📸 Screenshot (jika perlu)
+[Tambah screenshot untuk perubahan UI]
+
+## 🔗 Related Issue
+Resolves #12
+Closes #24
+```
+
+### Merge Strategy
+
+**Untuk Project SiPeKMa, gunakan:**
+
+1. **Feature/Bugfix → Develop**: **Squash and Merge** (recommended)
+   - Menggabungkan semua commit menjadi 1 commit
+   - History develop lebih clean
+   - Mudah untuk revert jika ada masalah
+
+2. **Release → Main**: **Merge Commit** (no squash)
+   - Preserve history untuk audit
+   - Tag version di merge commit
+
+3. **Hotfix → Main+Develop**: **Merge Commit**
+   - Harus traceable untuk compliance
+
+### Conflict Resolution
+
+**Jika terjadi conflict saat merge:**
+
+```bash
+# 1. Update branch dengan latest develop
+git checkout feature/your-feature
+git fetch origin
+git merge origin/develop
+
+# 2. Resolve conflicts manually di editor
+# (VS Code akan highlight conflicts)
+
+# 3. Setelah resolve, stage files
+git add .
+
+# 4. Complete merge
+git commit -m "merge: resolve conflicts dengan develop"
+
+# 5. Push updated branch
+git push origin feature/your-feature
+```
+
+### Version Tagging
+
+**Format:** `vMAJOR.MINOR.PATCH` (Semantic Versioning)
+
+| Version Type | When | Example |
+|--------------|------|---------|
+| MAJOR (v2.0.0) | Breaking changes | Perubahan database schema besar |
+| MINOR (v1.1.0) | New features | Tambah fitur notifikasi |
+| PATCH (v1.0.1) | Bug fixes | Hotfix security issue |
+
+**Contoh:**
+```bash
+# Release fitur baru
+git tag -a v1.1.0 -m "feat: tambah sistem notifikasi dan approval multi-level"
+git push origin v1.1.0
+
+# Hotfix
+git tag -a v1.0.1 -m "hotfix: patch authentication bypass"
+git push origin v1.0.1
+```
+
+### Emergency Procedures
+
+**Jika ada commit yang salah di develop:**
+```bash
+# 1. Revert commit (tidak menghapus, tapi buat commit baru yang undo)
+git revert <commit-hash>
+git push origin develop
+```
+
+**Jika perlu rollback release di main:**
+```bash
+# 1. Revert ke tag sebelumnya
+git checkout main
+git reset --hard v1.0.0
+git push origin main --force  # ⚠️ DANGER: Diskusi dengan tim dulu!
+```
+
+### AI Agent Workflow Dengan Git Flow
+
+**Saat AI akan membuat perubahan:**
+
+1. **Konfirmasi Branch:** AI akan menanyakan apakah sudah ada branch yang sesuai
+2. **Checkpoint Commits:** AI akan commit di setiap milestone (migration → model → controller → view)
+3. **Testing Reminder:** AI akan remind untuk testing sebelum push
+4. **PR Checklist:** AI akan generate PR description template
+
+**Contoh Interaksi:**
+
+```
+User: "Tambahkan fitur approval multi-level"
+
+AI: 
+"📋 Ringkasan: Akan membuat fitur approval bertingkat (Kaprodi → Wadek → Dekan)
+
+🔍 Konfirmasi Branch:
+- Apakah sudah ada branch feature/add-multi-level-approval?
+- Jika belum, saya akan membuat branch baru dari develop
+
+📝 Rencana Implementasi:
+1. Migration: approval_levels table
+2. Model: ApprovalLevel + relationships
+3. Controller: Logic approval workflow
+4. View: UI dengan stepper
+5. Testing: Manual test + checklist
+
+Lanjutkan? (yes/no)"
+```
+
+### Quick Command Reference
+
+**Setup awal:**
+```powershell
+git clone <repo-url>
+cd Web_SiPeKMa
+git checkout develop
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+```
+
+**Daily workflow:**
+```powershell
+# Mulai hari: update develop
+git checkout develop
+git pull origin develop
+
+# Buat feature
+git checkout -b feature/your-feature
+
+# Commit berkala
+git add .
+git commit -m "feat: progress description"
+
+# Sync dengan develop (jika perlu)
+git fetch origin
+git merge origin/develop
+
+# Push feature
+git push origin feature/your-feature
+
+# Setelah merge, kembali ke develop
+git checkout develop
+git pull origin develop
+git branch -d feature/your-feature
+```
+
+---
+
 ## Pola Khusus Proyek
 
 ### Pola Default User

@@ -1,0 +1,127 @@
+%%{init: {'theme':'base', 'themeVariables': {'primaryColor':'#E3F2FD','primaryTextColor':'#000','primaryBorderColor':'#1976D2','lineColor':'#666','secondaryColor':'#FFF3E0','tertiaryColor':'#C8E6C9'}}}%%
+
+graph TB
+    %% ============================================
+    %% SIPEKMA - Use Case Diagram (FINAL VERSION)
+    %% ============================================
+    %% Total: 9 Main UC + 0 Sub UC = 9 Use Cases
+    %% Actors: 4 Primary Users
+    %% Coverage: 100% System Requirements
+    %% SUPER SIMPLE: Only main use cases, no sub UCs
+    %% ============================================
+
+    %% ACTORS (4)
+    Hima["👤 Hima<br/>(Himpunan Mahasiswa)"]:::actorStyle
+    Pembina["👤 Pembina Hima<br/>(Approver L1)"]:::actorStyle
+    Kaprodi["👤 Kaprodi<br/>(Approver L2)"]:::actorStyle
+    Wadek["👤 Wadek III<br/>(Approver L3 & Admin)"]:::actorStyle
+
+    %% ============================================
+    %% PACKAGE: AUTHENTICATION & SESSION
+    %% ============================================
+    
+    subgraph PKG1["📦 Authentication & Session"]
+        UC00["UC-00<br/>Login"]:::mainUC
+        UC08["UC-08<br/>Logout"]:::mainUC
+    end
+
+    %% ============================================
+    %% PACKAGE: MAIN FEATURES
+    %% ============================================
+    
+    subgraph PKG2["📦 Main Features"]
+        UC01["UC-01<br/>Dashboard"]:::mainUC
+        UC02["UC-02<br/>Kelola Kegiatan<br/>(4 Tahap)"]:::mainUC
+        UC03["UC-03<br/>Submit Kegiatan"]:::mainUC
+    end
+
+    %% ============================================
+    %% PACKAGE: APPROVAL WORKFLOW
+    %% ============================================
+    
+    subgraph PKG3["📦 Approval Workflow"]
+        UC04["UC-04<br/>Proses Approval"]:::mainUC
+    end
+
+    %% ============================================
+    %% PACKAGE: DOCUMENT MANAGEMENT
+    %% ============================================
+    
+    subgraph PKG4["📦 Document Management"]
+        UC05["UC-05<br/>Upload Dokumen"]:::mainUC
+    end
+
+    %% ============================================
+    %% PACKAGE: REPORTING & HISTORY
+    %% ============================================
+    
+    subgraph PKG5["📦 Reporting & History"]
+        UC06["UC-06<br/>Riwayat Kegiatan"]:::mainUC
+    end
+
+    %% ============================================
+    %% PACKAGE: ADMINISTRATION
+    %% ============================================
+    
+    subgraph PKG6["📦 Administration"]
+        UC07["UC-07<br/>Manajemen Master Data<br/>& Pengguna"]:::mainUC
+    end
+
+    %% ============================================
+    %% ACTOR ASSOCIATIONS (23 connections)
+    %% ============================================
+    
+    %% Hima (7 UC)
+    Hima -.-> UC00
+    Hima -.-> UC01
+    Hima -.-> UC02
+    Hima -.-> UC03
+    Hima -.-> UC05
+    Hima -.-> UC06
+    Hima -.-> UC08
+    
+    %% Pembina Hima (5 UC)
+    Pembina -.-> UC00
+    Pembina -.-> UC01
+    Pembina -.-> UC04
+    Pembina -.-> UC06
+    Pembina -.-> UC08
+    
+    %% Kaprodi (5 UC)
+    Kaprodi -.-> UC00
+    Kaprodi -.-> UC01
+    Kaprodi -.-> UC04
+    Kaprodi -.-> UC06
+    Kaprodi -.-> UC08
+    
+    %% Wadek III (6 UC)
+    Wadek -.-> UC00
+    Wadek -.-> UC01
+    Wadek -.-> UC04
+    Wadek -.-> UC06
+    Wadek -.-> UC07
+    Wadek -.-> UC08
+
+    %% ============================================
+    %% NO INCLUDE/EXTEND RELATIONSHIPS
+    %% ============================================
+    %% SUPER SIMPLE: All logic explained in main UC description
+    %% No sub use cases needed
+
+    %% ============================================
+    %% STYLES
+    %% ============================================
+    
+    classDef actorStyle fill:#E1F5FF,stroke:#01579B,stroke-width:2px,color:#000
+    classDef mainUC fill:#FFF3E0,stroke:#E65100,stroke-width:2px,color:#000,rx:50,ry:50
+    classDef includeUC fill:#C8E6C9,stroke:#2E7D32,stroke-width:1px,color:#000,rx:40,ry:40
+    classDef extendUC fill:#FFCDD2,stroke:#C62828,stroke-width:1px,color:#000,rx:40,ry:40
+
+    %% ============================================
+    %% NOTES (Add manually or as annotations)
+    %% ============================================
+    %% Note 1: Sequential Approval: Pembina → Kaprodi → Wadek III
+    %% Note 2: UC-04 decisions: Setujui, Minta Revisi, Tolak
+    %% Note 3: UC-06 filtered by role (Hima: own, Pembina/Kaprodi: prodi, Wadek: all)
+    %% Note 4: UC-07 includes: Prodi, Jenis Kegiatan, Jenis Pendanaan, Pengguna
+    %% Note 5: SUPER SIMPLE - All sub-logic in main UC description

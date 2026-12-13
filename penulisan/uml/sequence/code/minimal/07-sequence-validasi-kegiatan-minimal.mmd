@@ -1,0 +1,59 @@
+sequenceDiagram
+    title Sequence Diagram - Validasi Kegiatan (Ultra-Minimal)
+    
+    actor A as Approver
+    participant V as View Detail
+    participant C as KegiatanController
+    participant M as Model Kegiatan
+    
+    A->>V: request GET /kegiatan/{id}
+    V->>C: GET /kegiatan/{id}
+    C->>M: find(id)->load(['user', 'prodi', 'approvalHistories'])
+    M-->>C: kembalikan instance
+    C-->>V: return view('kegiatan.show')
+    V-->>A: tampilkan detail
+    
+    A->>V: submit approve
+    V->>C: POST /kegiatan/{id}/approve
+    C->>C: Auth::user()
+    C->>M: find(id)
+    M-->>C: kembalikan instance
+    
+    alt bukan approver yang tepat
+        C-->>V: redirect()->withErrors()
+        V-->>A: error wewenang
+    else approver sesuai
+        alt beda prodi
+            C-->>V: redirect()->withErrors()
+            V-->>A: error akses prodi
+        else akses valid
+            C->>C: effectiveRole = determineRole()
+            C->>M: ApprovalHistory::create(approval_data)
+            M-->>C: kembalikan instance
+            
+            C->>C: nextApprover = match(effectiveRole)
+            Note over C: pembina_hima→kaprodi→wadek_iii→completed
+            
+            alt nextApprover completed
+                C->>C: nextTahap = match(currentTahap)
+                Note over C: usulan→proposal→pendanaan→laporan
+                
+                alt tahap laporan selesai
+                    C->>M: update(status='disetujui')
+                    M-->>C: konfirmasi updated
+                    C-->>V: redirect()->with('success')
+                    V-->>A: success: kegiatan selesai
+                else pindah tahap berikutnya
+                    C->>M: update(tahap=nextTahap, status='draft')
+                    M-->>C: konfirmasi updated
+                    C-->>V: redirect()->with('success')
+                    V-->>A: success: pindah tahap
+                end
+            else nextApprover belum completed
+                C->>M: update(current_approver_role=nextApprover)
+                M-->>C: konfirmasi updated
+                C-->>V: redirect()->with('success')
+                V-->>A: success: menunggu approver berikutnya
+            end
+        end
+    end

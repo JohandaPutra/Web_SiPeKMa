@@ -1,0 +1,44 @@
+sequenceDiagram
+    title Sequence Diagram - Login (Ultra-Minimal)
+    
+    actor U as User
+    participant H as Halaman Login
+    participant C as LoginController
+    participant D as Database
+    
+    U->>H: request GET /login
+    H->>C: GET /login
+    C->>D: Auth::check()
+    D-->>C: kembalikan status
+    
+    alt sudah login
+        C-->>H: redirect('/dashboard')
+        H-->>U: redirect ke dashboard
+    else belum login
+        C-->>H: return view('auth.login')
+        H-->>U: tampilkan form login
+    end
+    
+    U->>H: submit credentials
+    H->>C: POST /login
+    C->>C: validate(email, password)
+    
+    alt validation failed
+        C-->>H: redirect()->withErrors()
+        H-->>U: tampilkan error
+    else validation passed
+        C->>D: Auth::attempt(credentials)
+        D->>D: verifyPassword()
+        
+        alt password salah
+            D-->>C: kembalikan false
+            C-->>H: redirect()->withErrors()
+            H-->>U: tampilkan error
+        else password benar
+            D->>D: loadRelations('role')
+            D-->>C: kembalikan User dengan role
+            C->>C: session()->regenerate()
+            C-->>H: redirect()->intended('/dashboard')
+            H-->>U: redirect ke dashboard
+        end
+    end

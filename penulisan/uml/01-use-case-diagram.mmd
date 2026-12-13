@@ -1,0 +1,63 @@
+%%{init: {'theme':'default'}}%%
+graph TB
+    %% === ACTORS (Primary Users) ===
+    Hima[("👤 Hima<br/>(Himpunan Mahasiswa)")]
+    Pembina[("👤 Pembina Hima<br/>(Pembina)")]
+    Kaprodi[("👤 Kaprodi<br/>(Kepala Prodi)")]
+    Wadek[("👤 Wadek III<br/>(Wakil Dekan III)")]
+    
+    %% === SYSTEM BOUNDARY ===
+    subgraph System["🏛️ SIPEKMA - Sistem Informasi Pengelolaan Usulan Kegiatan Mahasiswa"]
+        direction TB
+        
+        %% Use Cases - Kelola Data
+        UC1["<b>UC-01</b><br/>📝 Mengelola Usulan Kegiatan<br/><i>(Create, Read, Update, Delete)</i>"]
+        
+        %% Use Cases - Workflow Approval
+        UC2["<b>UC-02</b><br/>📤 Submit Usulan<br/>untuk Persetujuan"]
+        UC3["<b>UC-03</b><br/>✅ Menyetujui Usulan"]
+        UC4["<b>UC-04</b><br/>🔄 Meminta Revisi Usulan"]
+        UC5["<b>UC-05</b><br/>❌ Menolak Usulan"]
+        
+        %% Use Cases - Upload & Dokumen
+        UC6["<b>UC-06</b><br/>📎 Upload Dokumen Kegiatan<br/><i>(Proposal, RAB, Laporan)</i>"]
+        
+        %% Use Cases - Monitoring & Report
+        UC7["<b>UC-07</b><br/>📊 Melihat Riwayat Kegiatan<br/><i>(Approval Timeline)</i>"]
+        UC8["<b>UC-08</b><br/>📥 Export Data Kegiatan<br/><i>(Excel, CSV, PDF)</i>"]
+    end
+    
+    %% === RELATIONSHIPS ===
+    
+    %% Hima (Mahasiswa) - Pengaju Kegiatan
+    Hima -->|"Mengajukan"| UC1
+    Hima -->|"Submit"| UC2
+    Hima -->|"Upload"| UC6
+    Hima -->|"Monitoring"| UC7
+    
+    %% Pembina Hima - Approver Level 1
+    Pembina -->|"Approve Level 1"| UC3
+    Pembina -->|"Minta Perbaikan"| UC4
+    Pembina -->|"Reject"| UC5
+    Pembina -->|"Monitoring"| UC7
+    
+    %% Kaprodi - Approver Level 2
+    Kaprodi -->|"Approve Level 2"| UC3
+    Kaprodi -->|"Minta Perbaikan"| UC4
+    Kaprodi -->|"Reject"| UC5
+    Kaprodi -->|"Monitoring"| UC7
+    
+    %% Wadek III - Approver Level 3 (Final)
+    Wadek -->|"Approve Level 3"| UC3
+    Wadek -->|"Minta Perbaikan"| UC4
+    Wadek -->|"Reject"| UC5
+    Wadek -->|"Monitoring"| UC7
+    Wadek -->|"Export Report"| UC8
+    
+    %% === STYLING ===
+    classDef actorStyle fill:#e1f5ff,stroke:#01579b,stroke-width:3px,color:#01579b,font-weight:bold
+    classDef ucStyle fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#000
+    classDef systemStyle fill:#f5f5f5,stroke:#757575,stroke-width:4px,stroke-dasharray:5
+    
+    class Hima,Pembina,Kaprodi,Wadek actorStyle
+    class UC1,UC2,UC3,UC4,UC5,UC6,UC7,UC8 ucStyle

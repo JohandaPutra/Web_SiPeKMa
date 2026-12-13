@@ -1,0 +1,356 @@
+// SIPEKMA - Database Diagram (DBML Format)
+// For use with dbdiagram.io
+// Version: 2.1 - UML Compliant
+// Last Updated: May 19, 2026
+
+Project SIPEKMA {
+  database_type: 'MySQL'
+  Note: '''
+    # SIPEKMA - Sistem Informasi Pengelolaan Usulan Kegiatan Mahasiswa
+    
+    Database schema untuk sistem manajemen usulan kegiatan dengan:
+    - 8 entities (User, Role, Prodi, Kegiatan, ApprovalHistory, KegiatanFile, JenisKegiatan, JenisPendanaan)
+    - 3-level approval workflow (Pembina HIMA → Kaprodi → Wadek III)
+    - 4-stage lifecycle (Usulan → Proposal → Pendanaan → Laporan)
+    - RBAC with 7 roles
+  '''
+}
+
+// =============================================
+// USER MANAGEMENT LAYER
+// =============================================
+
+Table roles {
+  id bigint [pk, increment, note: 'Primary Key']
+  name varchar(100) [unique, not null, note: 'Role slug: hima, pembina_hima, kaprodi, wadek_iii, admin, super_admin, guest']
+  display_name varchar(255) [not null, note: 'Display name untuk UI']
+  created_at datetime [default: `now()`, note: 'Timestamp created']
+  updated_at datetime [default: `now()`, note: 'Timestamp updated']
+  
+  Note: 'RBAC roles untuk access control. 7 roles: hima, pembina_hima, kaprodi, wadek_iii, admin, super_admin, guest'
+  indexes {
+    name [unique, name: 'idx_role_name']
+  }
+}
+
+Table prodis {
+  id bigint [pk, increment, note: 'Primary Key']
+  kode varchar(50) [unique, not null, note: 'Kode prodi unique']
+  nama_prodi varchar(255) [not null, note: 'Nama program studi']
+  created_at datetime [default: `now()`]
+  updated_at datetime [default: `now()`]
+  
+  Note: 'Master data program studi. Setiap user dan kegiatan belong to one prodi'
+  indexes {
+    kode [unique, name: 'idx_prodi_kode']
+  }
+}
+
+Table users {
+  id bigint [pk, increment, note: 'Primary Key']
+  name varchar(255) [not null, note: 'Full name']
+  username varchar(255) [unique, not null, note: 'Username untuk login']
+  email varchar(255) [unique, not null, note: 'Email unique']
+  password varchar(255) [not null, note: 'Hashed password']
+  role_id bigint [not null, ref: > roles.id, note: 'FK to roles - one role per user']
+  prodi_id bigint [not null, ref: > prodis.id, note: 'FK to prodis - user belongs to prodi']
+  created_at datetime [default: `now()`]
+  updated_at datetime [default: `now()`]
+  
+  Note: '''
+    RBAC Actor dengan 7 possible roles.
+    Relationships:
+    - One user belongs to one role
+    - One user belongs to one prodi
+    - One user can create many kegiatans
+    - One user can approve many approval histories
+  '''
+  indexes {
+    username [unique, name: 'idx_user_username']
+    email [unique, name: 'idx_user_email']
+    (role_id, prodi_id) [name: 'idx_user_role_prodi']
+  }
+}
+
+// =============================================
+// MASTER DATA LAYER
+// =============================================
+
+Table jenis_kegiatans {
+  id bigint [pk, increment, note: 'Primary Key']
+  nama_jenis varchar(255) [unique, not null, note: 'Nama jenis kegiatan: Seminar, Workshop, Kompetisi, dll']
+  created_at datetime [default: `now()`]
+  updated_at datetime [default: `now()`]
+  
+  Note: 'Master data jenis kegiatan. Kategorisasi untuk filtering & reporting'
+  indexes {
+    nama_jenis [unique, name: 'idx_jenis_kegiatan_nama']
+  }
+}
+
+Table jenis_pendanaans {
+  id bigint [pk, increment, note: 'Primary Key']
+  nama_jenis varchar(255) [unique, not null, note: 'Nama jenis pendanaan: Internal, Eksternal, Hibah, dll']
+  created_at datetime [default: `now()`]
+  updated_at datetime [default: `now()`]
+  
+  Note: 'Master data jenis pendanaan. Menentukan sumber dana kegiatan'
+  indexes {
+    nama_jenis [unique, name: 'idx_jenis_pendanaan_nama']
+  }
+}
+
+// =============================================
+// CORE BUSINESS LAYER
+// =============================================
+
+Table kegiatans {
+  id bigint [pk, increment, note: 'Primary Key']
+  user_id bigint [not null, ref: > users.id, note: 'FK to users - creator/pengaju']
+  prodi_id bigint [not null, ref: > prodis.id, note: 'FK to prodis - kegiatan belongs to prodi']
+  nama_kegiatan varchar(255) [not null, note: 'Nama kegiatan']
+  deskripsi_kegiatan text [note: 'Deskripsi lengkap kegiatan']
+  jenis_kegiatan_id bigint [not null, ref: > jenis_kegiatans.id, note: 'FK to jenis_kegiatans - kategori kegiatan']
+  tempat_kegiatan varchar(255) [not null, note: 'Lokasi pelaksanaan']
+  tanggal_mulai date [not null, note: 'Tanggal mulai kegiatan']
+  tanggal_akhir date [not null, note: 'Tanggal selesai kegiatan']
+  jenis_pendanaan_id bigint [not null, ref: > jenis_pendanaans.id, note: 'FK to jenis_pendanaans - sumber pendanaan']
+  total_anggaran decimal(15,2) [not null, note: 'Total anggaran dalam Rupiah']
+  tahap enum('usulan','proposal','pendanaan','laporan') [not null, default: 'usulan', note: '4-stage lifecycle']
+  status enum('draft','dikirim','disetujui','revisi','ditolak') [not null, default: 'draft', note: 'Status approval']
+  current_approver_role enum('pembina_hima','kaprodi','wadek_iii','completed') [note: '3-level approval workflow']
+  created_at datetime [default: `now()`]
+  updated_at datetime [default: `now()`]
+  
+  Note: '''
+    CORE ENTITY - Main business object
+    
+    Lifecycle (4 stages):
+    1. Usulan - Initial submission
+    2. Proposal - Approved usulan, detailed planning
+    3. Pendanaan - Budget approved, execution phase
+    4. Laporan - Activity completed, reporting phase
+    
+    Approval Workflow (3 levels):
+    1. Pembina HIMA (first approver)
+    2. Kaprodi (second approver)
+    3. Wadek III (final approver)
+    
+    Status:
+    - draft: Still being edited (approval_histories = 0)
+    - dikirim: Submitted, waiting approval
+    - disetujui: Approved by current level
+    - revisi: Revision requested
+    - ditolak: Rejected
+  '''
+  indexes {
+    (user_id, prodi_id) [name: 'idx_kegiatan_user_prodi']
+    status [name: 'idx_kegiatan_status']
+    tahap [name: 'idx_kegiatan_tahap']
+    (tanggal_mulai, tanggal_akhir) [name: 'idx_kegiatan_dates']
+  }
+}
+
+// =============================================
+// AUDIT TRAIL LAYER
+// =============================================
+
+Table approval_histories {
+  id bigint [pk, increment, note: 'Primary Key']
+  kegiatan_id bigint [not null, ref: > kegiatans.id, note: 'FK to kegiatans - which kegiatan approved']
+  approver_user_id bigint [not null, ref: > users.id, note: 'FK to users - who approved']
+  approver_role enum('pembina_hima','kaprodi','wadek_iii') [not null, note: 'Role of approver at approval time']
+  action enum('disetujui','revisi','ditolak') [not null, note: 'Approval action taken']
+  comment text [note: 'Optional comment/reason from approver']
+  tahap enum('usulan','proposal','pendanaan','laporan') [not null, note: 'At which tahap this approval happened']
+  approved_at datetime [not null, default: `now()`, note: 'Timestamp when action taken']
+  created_at datetime [default: `now()`]
+  updated_at datetime [default: `now()`]
+  
+  Note: '''
+    AUDIT TRAIL - Immutable log of all approval actions
+    
+    Records:
+    - Who approved (approver_user_id + approver_role)
+    - What action (disetujui/revisi/ditolak)
+    - When (approved_at)
+    - Which kegiatan (kegiatan_id)
+    - At which stage (tahap)
+    - Optional comment for rejection/revision
+    
+    Usage:
+    - Display approval timeline
+    - Track approval workflow progress
+    - Generate reports
+    - Audit compliance
+  '''
+  indexes {
+    kegiatan_id [name: 'idx_approval_kegiatan']
+    approver_user_id [name: 'idx_approval_user']
+    (kegiatan_id, tahap, approver_role) [name: 'idx_approval_kegiatan_tahap_role']
+  }
+}
+
+// =============================================
+// FILE MANAGEMENT LAYER
+// =============================================
+
+Table kegiatan_files {
+  id bigint [pk, increment, note: 'Primary Key']
+  kegiatan_id bigint [not null, ref: > kegiatans.id, note: 'FK to kegiatans - file attached to kegiatan']
+  tahap enum('proposal','pendanaan','laporan') [not null, note: 'At which tahap file uploaded (not for usulan)']
+  file_name varchar(255) [not null, note: 'Original filename']
+  file_path varchar(500) [not null, note: 'Storage path (relative or absolute)']
+  file_size bigint [not null, note: 'File size in bytes']
+  file_type varchar(100) [not null, note: 'MIME type: application/pdf, image/jpeg, etc']
+  uploaded_by bigint [not null, ref: > users.id, note: 'FK to users - who uploaded']
+  uploaded_at datetime [not null, default: `now()`, note: 'Upload timestamp']
+  created_at datetime [default: `now()`]
+  updated_at datetime [default: `now()`]
+  
+  Note: '''
+    File attachments untuk kegiatan
+    
+    File Requirements by Tahap:
+    - Usulan: Optional (no files in draft phase)
+    - Proposal: Required (PDF proposal document)
+    - Pendanaan: Required (budget details, RAB)
+    - Laporan: Required (LPJ, documentation)
+    
+    Supported types:
+    - PDF documents
+    - Images (JPG, PNG)
+    - Spreadsheets (XLS, XLSX) for budgets
+  '''
+  indexes {
+    kegiatan_id [name: 'idx_file_kegiatan']
+    (kegiatan_id, tahap) [name: 'idx_file_kegiatan_tahap']
+    uploaded_by [name: 'idx_file_uploader']
+  }
+}
+
+// =============================================
+// TABLE GROUPS (FOR VISUAL ORGANIZATION)
+// =============================================
+//
+// NOTE: All relationships are defined inline within table definitions
+// using [ref: > target_table.target_column] syntax for better clarity
+
+TableGroup user_management {
+  roles
+  prodis
+  users
+  
+  note: 'User Management Layer - RBAC & Organization'
+}
+
+TableGroup master_data {
+  jenis_kegiatans
+  jenis_pendanaans
+  
+  note: 'Master Data Layer - Reference Tables'
+}
+
+TableGroup core_business {
+  kegiatans
+  
+  note: 'Core Business Layer - Main Entity (HIGHLIGHT)'
+}
+
+TableGroup audit_trail {
+  approval_histories
+  
+  note: 'Audit Trail Layer - Immutable Logs'
+}
+
+TableGroup file_management {
+  kegiatan_files
+  
+  note: 'File Management Layer - Attachments'
+}
+
+// =============================================
+// NOTES & DOCUMENTATION
+// =============================================
+
+Note relationships {
+  '''
+  # RELATIONSHIP SUMMARY
+  
+  ## One-to-One (1:1)
+  - User → Role (each user has one role)
+  - User → Prodi (each user belongs to one prodi)
+  
+  ## One-to-Many (1:0..*)
+  - Role → Users (one role can have many users)
+  - Prodi → Users (one prodi has many users)
+  - Prodi → Kegiatans (one prodi owns many kegiatans)
+  - User → Kegiatans (one user creates many kegiatans)
+  - User → ApprovalHistories (one user approves many)
+  - User → KegiatanFiles (one user uploads many files)
+  - JenisKegiatan → Kegiatans (one type categorizes many)
+  - JenisPendanaan → Kegiatans (one funding type funds many)
+  - Kegiatan → ApprovalHistories (one kegiatan has many approvals)
+  - Kegiatan → KegiatanFiles (one kegiatan has many files)
+  
+  ## Many-to-One (0..*:1)
+  - Kegiatans → User (many kegiatans created by one user)
+  - Kegiatans → Prodi (many kegiatans belong to one prodi)
+  - Kegiatans → JenisKegiatan (many categorized by one type)
+  - Kegiatans → JenisPendanaan (many funded by one type)
+  - ApprovalHistories → Kegiatan (many track one kegiatan)
+  - ApprovalHistories → User (many approved by one user)
+  - KegiatanFiles → Kegiatan (many attached to one kegiatan)
+  - KegiatanFiles → User (many uploaded by one user)
+  
+  **Total:** 20 relationships
+  '''
+}
+
+Note business_rules {
+  '''
+  # BUSINESS RULES
+  
+  ## Draft Phase Logic
+  - User can create Kegiatan with status=draft
+  - Draft kegiatan: approval_histories count = 0 (acceptable)
+  - Files optional in draft phase
+  - Can edit freely before submit
+  
+  ## Approval Workflow (3-Level)
+  1. **Pembina HIMA** (first approver)
+     - Checks feasibility & alignment
+     - Can approve, reject, or request revision
+  
+  2. **Kaprodi** (second approver)
+     - Academic validation
+     - Reviews after Pembina approval
+  
+  3. **Wadek III** (final approver)
+     - Final authorization
+     - Budget approval authority
+  
+  ## Lifecycle Stages (4-Stage)
+  1. **Usulan** - Initial submission & approval
+  2. **Proposal** - Detailed planning post-approval
+  3. **Pendanaan** - Budget execution
+  4. **Laporan** - Completion & reporting
+  
+  ## File Requirements
+  - Usulan: No files required (draft phase)
+  - Proposal: PDF proposal required
+  - Pendanaan: RAB (Rencana Anggaran Biaya) required
+  - Laporan: LPJ (Laporan Pertanggungjawaban) required
+  
+  ## Validation Rules
+  - tanggal_akhir must be >= tanggal_mulai
+  - total_anggaran must be > 0
+  - Email must be unique across users
+  - Username must be unique across users
+  - One user can only have one role at a time
+  '''
+}
+
+// =============================================
+// END OF DBML
+// =============================================

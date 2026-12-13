@@ -1,0 +1,99 @@
+sequenceDiagram
+    title Sequence Diagram - Manajemen Master Data (CRUD User)
+    
+    actor A as Admin
+    participant V as View Form User
+    participant C as UsersController
+    participant M as Model User
+    
+    Note over A,M: CRUD User (Create, Update, Delete)
+    
+    Note over A,M: === CREATE ===
+    
+    A->>V: request GET /users/create
+    V->>C: GET /users/create
+    C->>M: Role::all()
+    M-->>C: kembalikan collection roles
+    C->>M: Prodi::all()
+    M-->>C: kembalikan collection prodis
+    C-->>V: return view('users.create', compact('roles', 'prodis'))
+    V-->>A: tampilkan form create
+    
+    Note over A: input form user
+    
+    A->>V: submit form
+    V->>C: POST /users
+    C->>C: validate(request)
+    Note over C: required, unique:users, min:8, confirmed
+    
+    alt validation failed
+        C-->>V: redirect()->back()->withInput()->withErrors()
+        V-->>A: tampilkan error validasi
+    else validation passed
+        C->>C: Hash::make(password)
+        C->>M: User::create(validated_data)
+        Note over M: INSERT users: name, email, password, role_id, prodi_id
+        M-->>C: kembalikan User instance
+        C-->>V: redirect()->route('users.index')->with('success')
+        V-->>A: redirect ke index dengan flash message
+    end
+    
+    Note over A,M: === UPDATE ===
+    
+    A->>V: request GET /users/{id}/edit
+    V->>C: GET /users/{id}/edit
+    C->>M: find(id)
+    M-->>C: kembalikan User instance
+    C->>M: Role::all()
+    M-->>C: kembalikan collection
+    C->>M: Prodi::all()
+    M-->>C: kembalikan collection
+    C-->>V: return view('users.edit', compact('user', 'roles', 'prodis'))
+    V-->>A: tampilkan form edit (pre-filled)
+    
+    Note over A: update data (password optional)
+    
+    A->>V: submit form update
+    V->>C: PUT /users/{id}
+    C->>M: find(id)
+    M-->>C: kembalikan instance
+    C->>C: validate(request)
+    Note over C: unique:users ignore current id
+    
+    alt validation failed
+        C-->>V: redirect()->back()->withInput()->withErrors()
+        V-->>A: tampilkan error
+    else validation passed
+        alt password diisi
+            C->>C: Hash::make(new_password)
+        else password kosong
+            C->>C: unset(password)
+        end
+        
+        C->>M: user->update(validated_data)
+        Note over M: UPDATE users: name, email, password, role_id
+        M-->>C: konfirmasi updated
+        C-->>V: redirect()->route('users.index')->with('success')
+        V-->>A: redirect dengan flash message
+    end
+    
+    Note over A,M: === DELETE ===
+    
+    A->>V: klik tombol hapus
+    V->>C: DELETE /users/{id}
+    C->>M: find(id)
+    M-->>C: kembalikan instance
+    C->>C: user->id === auth()->id()
+    
+    alt hapus diri sendiri
+        C-->>V: redirect()->route('users.index')->withErrors()
+        V-->>A: tampilkan error: tidak bisa hapus akun sendiri
+    else user lain
+        C->>M: user->delete()
+        Note over M: DELETE users WHERE id=?
+        M-->>C: konfirmasi deleted
+        C-->>V: redirect()->route('users.index')->with('success')
+        V-->>A: redirect dengan success message
+    end
+    
+    Note over A,M: Master data berhasil dikelola

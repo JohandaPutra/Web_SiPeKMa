@@ -1,0 +1,198 @@
+@startuml SIPEKMA_UseCase_Final
+' ============================================
+' SIPEKMA - Use Case Diagram (FINAL VERSION)
+' ============================================
+' Total: 9 Main UC + 0 Sub UC = 9 Use Cases
+' Actors: 4 Primary Users
+' Coverage: 100% System Requirements
+' SUPER SIMPLE: Only main use cases, no sub UCs
+' ============================================
+
+!theme plain
+skinparam defaultTextAlignment center
+skinparam usecaseBackgroundColor #FFF3E0
+skinparam usecaseBorderColor #E65100
+skinparam actorBackgroundColor #E1F5FF
+skinparam actorBorderColor #01579B
+skinparam packageBackgroundColor #FAFAFA
+skinparam packageBorderColor #BDBDBD
+skinparam arrowColor #666666
+
+title SIPEKMA - Use Case Diagram\n(Sistem Informasi Pengelolaan Usulan Kegiatan Mahasiswa)
+
+' ============================================
+' ACTORS (4)
+' ============================================
+
+:Hima: as Hima
+note right of Hima
+  Himpunan Mahasiswa
+  (Student Organization)
+end note
+
+:Pembina Hima: as Pembina
+note right of Pembina
+  Approver Level 1
+  (Student Advisor)
+end note
+
+:Kaprodi: as Kaprodi
+note right of Kaprodi
+  Approver Level 2
+  (Head of Program)
+end note
+
+:Wadek III: as Wadek
+note right of Wadek
+  Approver Level 3
+  & Administrator
+end note
+
+' ============================================
+' PACKAGE 1: AUTHENTICATION & SESSION
+' ============================================
+
+package "Authentication & Session" #E3F2FD {
+  usecase UC00 as "UC-00
+  --
+  Login"
+  
+  usecase UC08 as "UC-08
+  --
+  Logout"
+}
+
+' ============================================
+' PACKAGE 2: MAIN FEATURES
+' ============================================
+
+package "Main Features" #FFF3E0 {
+  usecase UC01 as "UC-01
+  --
+  Dashboard"
+  
+  usecase UC02 as "UC-02
+  --
+  Kelola Kegiatan
+  (4 Tahap)"
+  
+  usecase UC03 as "UC-03
+  --
+  Submit Kegiatan"
+}
+
+' ============================================
+' PACKAGE 3: APPROVAL WORKFLOW
+' ============================================
+
+package "Approval Workflow" #C8E6C9 {
+  usecase UC04 as "UC-04
+  --
+  Proses Approval"
+}
+
+note bottom of UC04
+  Sequential Approval:
+  1. Pembina Hima (Level 1)
+  2. Kaprodi (Level 2)
+  3. Wadek III (Level 3)
+  
+  3 possible decisions:
+  - Setujui (Approve)
+  - Minta Revisi (Request Revision)
+  - Tolak (Reject)
+end note
+
+' ============================================
+' PACKAGE 4: DOCUMENT MANAGEMENT
+' ============================================
+
+package "Document Management" #E1BEE7 {
+  usecase UC05 as "UC-05
+  --
+  Upload Dokumen"
+}
+
+' ============================================
+' PACKAGE 5: REPORTING & HISTORY
+' ============================================
+
+package "Reporting & History" #B2DFDB {
+  usecase UC06 as "UC-06
+  --
+  Riwayat Kegiatan"
+}
+
+note bottom of UC06
+  View history (filtered by role):
+  - Hima: Own activities only
+  - Pembina/Kaprodi: Activities in their Prodi
+  - Wadek III: All activities + Export capability
+end note
+
+' ============================================
+' PACKAGE 6: ADMINISTRATION
+' ============================================
+
+package "Administration" #FFF9C4 {
+  usecase UC07 as "UC-07
+  --
+  Manajemen Master Data
+  & Pengguna"
+}
+
+' ============================================
+' ACTOR TO USE CASE ASSOCIATIONS (23)
+' ============================================
+
+' Hima (7 UC)
+Hima --> UC00
+Hima --> UC01
+Hima --> UC02
+Hima --> UC03
+Hima --> UC05
+Hima --> UC06
+Hima --> UC08
+
+' Pembina Hima (5 UC)
+Pembina --> UC00
+Pembina --> UC01
+Pembina --> UC04
+Pembina --> UC06
+Pembina --> UC08
+
+' Kaprodi (5 UC)
+Kaprodi --> UC00
+Kaprodi --> UC01
+Kaprodi --> UC04
+Kaprodi --> UC06
+Kaprodi --> UC08
+
+' Wadek III (6 UC)
+Wadek --> UC00
+Wadek --> UC01
+Wadek --> UC04
+Wadek --> UC06
+Wadek --> UC07
+Wadek --> UC08
+
+' ============================================
+' LEGEND
+' ============================================
+
+legend bottom
+  |= Color |= Meaning |
+  | <#FFF3E0> | Main Use Case |
+  
+  **Statistics:**
+  • Actors: 4
+  • Main Use Cases: 9
+  • Sub Use Cases: 0
+  • Total Use Cases: 9
+  • Actor Associations: 23
+  
+  **Coverage:** 100% of 17 System Requirements
+  **Note:** SUPER SIMPLE - All logic explained in main UC description
+endlegend
+
+@enduml

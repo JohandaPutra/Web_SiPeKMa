@@ -1,0 +1,72 @@
+%%{init: {'theme':'default'}}%%
+graph TD
+    Start([🎬 Start: Hima Buat Usulan]) --> CreateDraft[Hima Mengisi Form Usulan<br/>Status: DRAFT]
+    CreateDraft --> SaveDraft{Simpan Draft?}
+    
+    SaveDraft -->|Ya| DraftSaved[Usulan Tersimpan<br/>Status: DRAFT]
+    SaveDraft -->|Tidak| End1([❌ End: Batal])
+    
+    DraftSaved --> CheckComplete{Data Lengkap<br/>& Valid?}
+    CheckComplete -->|Tidak| EditDraft[Hima Edit Usulan]
+    EditDraft --> DraftSaved
+    
+    CheckComplete -->|Ya| SubmitKegiatan[Hima Click 'Submit'<br/>Status: DRAFT → DIKIRIM<br/>Current Approver: PEMBINA_HIMA]
+    
+    %% Pembina Review
+    SubmitKegiatan --> PembinaReview{🔍 Pembina Hima<br/>Review Usulan}
+    
+    PembinaReview -->|✅ Approve| PembinaApprove[Pembina Approve<br/>Current Approver: KAPRODI]
+    PembinaReview -->|⚠️ Revisi| PembinaRevisi[Pembina Minta Revisi<br/>Status: REVISI<br/>Current Approver: PEMBINA_HIMA]
+    PembinaReview -->|❌ Tolak| PembinaTolak[Pembina Tolak<br/>Status: DITOLAK]
+    
+    PembinaRevisi --> HimaEditRevisi1[Hima Edit Sesuai Catatan]
+    HimaEditRevisi1 --> HimaResubmit1[Hima Re-submit<br/>Status: REVISI → DIKIRIM]
+    HimaResubmit1 --> PembinaReview
+    
+    PembinaTolak --> End2([❌ End: Ditolak oleh Pembina])
+    
+    %% Kaprodi Review
+    PembinaApprove --> KaprodiReview{🔍 Kaprodi<br/>Review Usulan}
+    
+    KaprodiReview -->|✅ Approve| KaprodiApprove[Kaprodi Approve<br/>Current Approver: WADEK_III]
+    KaprodiReview -->|⚠️ Revisi| KaprodiRevisi[Kaprodi Minta Revisi<br/>Status: REVISI<br/>Current Approver: KAPRODI]
+    KaprodiReview -->|❌ Tolak| KaprodiTolak[Kaprodi Tolak<br/>Status: DITOLAK]
+    
+    KaprodiRevisi --> HimaEditRevisi2[Hima Edit Sesuai Catatan]
+    HimaEditRevisi2 --> HimaResubmit2[Hima Re-submit<br/>Status: REVISI → DIKIRIM]
+    HimaResubmit2 --> KaprodiReview
+    
+    KaprodiTolak --> End3([❌ End: Ditolak oleh Kaprodi])
+    
+    %% Wadek Review
+    KaprodiApprove --> WadekReview{🔍 Wadek III<br/>Review Usulan}
+    
+    WadekReview -->|✅ Approve| WadekApprove[Wadek III Approve<br/>Current Approver: COMPLETED]
+    WadekReview -->|⚠️ Revisi| WadekRevisi[Wadek Minta Revisi<br/>Status: REVISI<br/>Current Approver: WADEK_III]
+    WadekReview -->|❌ Tolak| WadekTolak[Wadek Tolak<br/>Status: DITOLAK]
+    
+    WadekRevisi --> HimaEditRevisi3[Hima Edit Sesuai Catatan]
+    HimaEditRevisi3 --> HimaResubmit3[Hima Re-submit<br/>Status: REVISI → DIKIRIM]
+    HimaResubmit3 --> WadekReview
+    
+    WadekTolak --> End4([❌ End: Ditolak oleh Wadek])
+    
+    %% Pindah Tahap
+    WadekApprove --> PindahTahap[Pindah ke Tahap Berikutnya<br/>Usulan → Proposal<br/>Status: DRAFT]
+    
+    PindahTahap --> End5([✅ End: Usulan Approved<br/>Lanjut ke Proposal])
+    
+    %% Styling
+    classDef startEnd fill:#e1f5ff,stroke:#01579b,stroke-width:3px,color:#01579b
+    classDef process fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#000
+    classDef decision fill:#f3e5f5,stroke:#4a148c,stroke-width:2px,color:#4a148c
+    classDef approve fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#2e7d32
+    classDef reject fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#c62828
+    classDef revise fill:#fff9c4,stroke:#f57f17,stroke-width:2px,color:#000
+    
+    class Start,End1,End2,End3,End4,End5 startEnd
+    class CreateDraft,DraftSaved,EditDraft,SubmitKegiatan,HimaEditRevisi1,HimaResubmit1,HimaEditRevisi2,HimaResubmit2,HimaEditRevisi3,HimaResubmit3,PindahTahap process
+    class SaveDraft,CheckComplete,PembinaReview,KaprodiReview,WadekReview decision
+    class PembinaApprove,KaprodiApprove,WadekApprove approve
+    class PembinaTolak,KaprodiTolak,WadekTolak reject
+    class PembinaRevisi,KaprodiRevisi,WadekRevisi revise

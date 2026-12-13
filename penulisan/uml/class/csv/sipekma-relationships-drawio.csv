@@ -1,0 +1,21 @@
+From,To,Type,Label,From_Multiplicity,To_Multiplicity,Description
+User,Role,Association,belongs to,1,1,User has one Role
+User,Prodi,Association,belongs to,1,1,User belongs to one Prodi
+User,Kegiatan,Association,creates,1,0..*,User creates zero or many Kegiatans
+User,ApprovalHistory,Association,approves,1,0..*,User approves zero or many Kegiatans
+User,KegiatanFile,Association,uploads,1,0..*,User uploads zero or many Files
+Role,User,Association,has,1,0..*,Role has zero or many Users
+Prodi,User,Association,has,1,0..*,Prodi has zero or many Users
+Prodi,Kegiatan,Association,owns,1,0..*,Prodi owns zero or many Kegiatans
+Kegiatan,User,Association,created by,0..*,1,Kegiatan created by one User
+Kegiatan,Prodi,Association,belongs to,0..*,1,Kegiatan belongs to one Prodi
+Kegiatan,JenisKegiatan,Association,categorized by,0..*,1,Kegiatan categorized by one JenisKegiatan
+Kegiatan,JenisPendanaan,Association,funded by,0..*,1,Kegiatan funded by one JenisPendanaan
+Kegiatan,ApprovalHistory,Association,has,1,0..*,Kegiatan has zero or many ApprovalHistories
+Kegiatan,KegiatanFile,Association,attaches,1,0..*,Kegiatan attaches zero or many KegiatanFiles
+ApprovalHistory,Kegiatan,Association,tracks,0..*,1,ApprovalHistory tracks one Kegiatan
+ApprovalHistory,User,Association,approved by,0..*,1,ApprovalHistory approved by one User
+KegiatanFile,Kegiatan,Association,attached to,0..*,1,KegiatanFile attached to one Kegiatan
+KegiatanFile,User,Association,uploaded by,0..*,1,KegiatanFile uploaded by one User
+JenisKegiatan,Kegiatan,Association,categorizes,1,0..*,JenisKegiatan categorizes zero or many Kegiatans
+JenisPendanaan,Kegiatan,Association,funds,1,0..*,JenisPendanaan funds zero or many Kegiatans

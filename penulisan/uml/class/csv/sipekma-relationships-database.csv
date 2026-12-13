@@ -1,0 +1,11 @@
+SourceTable,TargetTable,ForeignKey,Cardinality
+users,roles,role_id,Many to 1
+users,prodis,prodi_id,Many to 1
+kegiatans,users,user_id,Many to 1
+kegiatans,prodis,prodi_id,Many to 1
+kegiatans,jenis_kegiatans,jenis_kegiatan_id,Many to 1
+kegiatans,jenis_pendanaans,jenis_pendanaan_id,Many to 1
+approval_histories,kegiatans,kegiatan_id,Many to 1
+approval_histories,users,approver_user_id,Many to 1
+kegiatan_files,kegiatans,kegiatan_id,Many to 1
+kegiatan_files,users,uploaded_by,Many to 1

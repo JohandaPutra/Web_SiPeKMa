@@ -1,0 +1,21 @@
+From Entity,To Entity,Relationship Type,Label,From Cardinality,To Cardinality,Description
+User,Role,Association,belongs to,1,1,User has one Role
+User,Prodi,Association,belongs to,1,1,User belongs to one Prodi
+User,Kegiatan,Association,creates,1,0..*,User creates many Kegiatans
+User,ApprovalHistory,Association,approves,1,0..*,User approves many Kegiatans (as approver)
+User,KegiatanFile,Association,uploads,1,0..*,User uploads many Files
+Role,User,Association,has users,1,0..*,Role assigned to many Users
+Prodi,User,Association,has users,1,0..*,Prodi has many Users
+Prodi,Kegiatan,Association,has kegiatans,1,0..*,Prodi has many Kegiatans
+Kegiatan,User,Association,created by,1,1,Kegiatan created by one User
+Kegiatan,Prodi,Association,in,1,1,Kegiatan belongs to one Prodi
+Kegiatan,JenisKegiatan,Association,has type,1,1,Kegiatan has one JenisKegiatan
+Kegiatan,JenisPendanaan,Association,funded by,1,1,Kegiatan funded by one JenisPendanaan
+Kegiatan,ApprovalHistory,Association,has history,1,0..*,Kegiatan has many ApprovalHistories
+Kegiatan,KegiatanFile,Association,has files,1,0..*,Kegiatan has many KegiatanFiles
+ApprovalHistory,Kegiatan,Association,tracks,0..*,1,ApprovalHistory tracks one Kegiatan
+ApprovalHistory,User,Association,approved by,0..*,1,ApprovalHistory approved by one User
+KegiatanFile,Kegiatan,Association,attached to,0..*,1,KegiatanFile attached to one Kegiatan
+KegiatanFile,User,Association,uploaded by,0..*,1,KegiatanFile uploaded by one User
+JenisKegiatan,Kegiatan,Association,categorizes,1,0..*,JenisKegiatan categorizes many Kegiatans
+JenisPendanaan,Kegiatan,Association,funds,1,0..*,JenisPendanaan funds many Kegiatans

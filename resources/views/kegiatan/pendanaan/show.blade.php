@@ -87,6 +87,40 @@
                         <span class="badge bg-label-secondary">{{ $kegiatan->prodi->nama_prodi }}</span>
                     </div>
                 </div>
+
+                <!-- SK Usulan -->
+                @php
+                    $skFile = $kegiatan->getSkUsulanFile();
+                @endphp
+
+                @if($skFile)
+                <div class="row">
+                    <div class="col-sm-4"><strong>SK:</strong></div>
+                    <div class="col-sm-8">
+                        <div class="d-flex flex-column gap-2">
+                            <span>{{ $skFile->file_name }}</span>
+                            <div class="btn-group w-100 w-sm-auto">
+                                <a href="{{ route('kegiatan.sk.preview', $skFile) }}" 
+                                   target="_blank" 
+                                   class="btn btn-sm btn-primary">
+                                    <i class="bx bx-show me-1"></i> Preview
+                                </a>
+                                <a href="{{ route('kegiatan.sk.download', $skFile) }}" 
+                                   class="btn btn-sm btn-info">
+                                    <i class="bx bx-download me-1"></i> Download
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @else
+                <div class="row">
+                    <div class="col-sm-4"><strong>SK:</strong></div>
+                    <div class="col-sm-8">
+                        <span class="badge bg-label-warning">Belum diunggah</span>
+                    </div>
+                </div>
+                @endif
             </div>
         </div>
 

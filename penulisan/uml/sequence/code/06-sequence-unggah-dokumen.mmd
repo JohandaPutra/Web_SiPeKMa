@@ -1,0 +1,78 @@
+sequenceDiagram
+    title Sequence Diagram - Unggah Dokumen Proposal
+    
+    actor H as Mahasiswa HIMA
+    participant V as View Form Upload Proposal
+    participant C as KegiatanController
+    participant M as Model Kegiatan
+    participant MF as Model KegiatanFile
+    participant S as Storage
+    
+    Note over H,S: Upload dokumen proposal (PDF)
+    
+    H->>V: request GET /kegiatan/{id}/proposal/upload
+    V->>C: GET /kegiatan/{id}/proposal/upload
+    C->>C: Auth::user()
+    C->>M: find(id)
+    M-->>C: kembalikan Kegiatan instance
+    C->>C: user->isHima() && kegiatan->user_id == user->id
+    
+    alt authorization gagal
+        C-->>V: abort(403)
+        V-->>H: tampilkan error 403
+    else authorization passed
+        C-->>V: return view('kegiatan.proposal.upload')
+        V-->>H: tampilkan form upload
+    end
+    
+    Note over H: input file PDF (max 5MB)
+    
+    H->>V: submit form dengan file
+    V->>C: POST /kegiatan/{id}/proposal/store
+    C->>C: Auth::user()
+    C->>M: find(id)
+    M-->>C: kembalikan instance
+    C->>C: user->isHima() && kegiatan->user_id == user->id
+    
+    alt authorization gagal
+        C-->>V: redirect()->back()->withErrors()
+        V-->>H: tampilkan error
+    else authorization passed
+        C->>C: validate(request)
+        Note over C: PDF, max 5MB
+        
+        alt validation failed
+            C-->>V: redirect()->back()->withInput()->withErrors()
+            V-->>H: tampilkan error validasi
+        else validation passed
+            C->>C: request->file('file')
+            C->>C: generateFilename()
+            C->>S: storeAs('proposals', filename, 'public')
+            
+            alt upload failed
+                S-->>C: throw Exception
+                C-->>V: redirect()->back()->withErrors()
+                V-->>H: tampilkan error upload
+            else upload success
+                S-->>C: kembalikan file path
+                
+                alt status revisi
+                    C->>M: getFileByTahap('proposal')
+                    M-->>C: kembalikan old file
+                    C->>S: exists(old_file_path)
+                    S-->>C: konfirmasi exists
+                    C->>S: delete(old_file_path)
+                    S-->>C: konfirmasi deleted
+                    C->>M: oldFile->delete()
+                end
+                
+                C->>MF: KegiatanFile::create(file_data)
+                Note over MF: INSERT kegiatan_files: tahap, file_path, file_size
+                MF-->>C: kembalikan KegiatanFile instance
+                C-->>V: redirect()->route('kegiatan.proposal.show')->with('success')
+                V-->>H: tampilkan halaman proposal
+            end
+        end
+    end
+    
+    Note over H,S: File tersimpan di storage/app/public/proposals/

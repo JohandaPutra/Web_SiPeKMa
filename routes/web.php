@@ -160,35 +160,34 @@ Route::middleware(['auth', 'role:super_admin,admin,hima,pembina_hima,kaprodi,wad
     Route::post('kegiatan/{kegiatan}/revisi', [KegiatanController::class, 'revisi'])->name('kegiatan.revisi');
     Route::post('kegiatan/{kegiatan}/tolak', [KegiatanController::class, 'tolak'])->name('kegiatan.tolak');
 
-    // Proposal routes
+    // Proposal & Pendanaan (merged) routes
     Route::get('proposal', [KegiatanController::class, 'indexProposal'])->name('kegiatan.proposal.index');
     Route::get('kegiatan/{kegiatan}/proposal', [KegiatanController::class, 'showProposal'])->name('kegiatan.proposal.show');
-    Route::get('kegiatan/{kegiatan}/proposal/upload', [KegiatanController::class, 'uploadProposalForm'])->name('kegiatan.proposal.upload');
     Route::post('kegiatan/{kegiatan}/proposal', [KegiatanController::class, 'storeProposal'])->name('kegiatan.proposal.store');
     Route::post('kegiatan/{kegiatan}/proposal/submit', [KegiatanController::class, 'submitProposal'])->name('kegiatan.proposal.submit');
     Route::delete('kegiatan/{kegiatan}/proposal/{file}', [KegiatanController::class, 'deleteProposal'])->name('kegiatan.proposal.delete');
     Route::get('proposal/download/{file}', [KegiatanController::class, 'downloadProposal'])->name('kegiatan.proposal.download');
     Route::get('proposal/preview/{file}', [KegiatanController::class, 'previewProposal'])->name('kegiatan.proposal.preview');
-
-    // Pendanaan routes
-    Route::get('pendanaan', [KegiatanController::class, 'indexPendanaan'])->name('kegiatan.pendanaan.index');
-    Route::get('kegiatan/{kegiatan}/pendanaan', [KegiatanController::class, 'showPendanaan'])->name('kegiatan.pendanaan.show');
-    Route::get('kegiatan/{kegiatan}/pendanaan/upload', [KegiatanController::class, 'uploadPendanaanForm'])->name('kegiatan.pendanaan.upload');
-    Route::post('kegiatan/{kegiatan}/pendanaan', [KegiatanController::class, 'storePendanaan'])->name('kegiatan.pendanaan.store');
-    Route::post('kegiatan/{kegiatan}/pendanaan/submit', [KegiatanController::class, 'submitPendanaan'])->name('kegiatan.pendanaan.submit');
-    Route::delete('kegiatan/{kegiatan}/pendanaan/{file}', [KegiatanController::class, 'deletePendanaan'])->name('kegiatan.pendanaan.delete');
-    Route::get('pendanaan/download/{file}', [KegiatanController::class, 'downloadPendanaan'])->name('kegiatan.pendanaan.download');
-    Route::get('pendanaan/preview/{file}', [KegiatanController::class, 'previewPendanaan'])->name('kegiatan.pendanaan.preview');
+    
+    // RAB routes (merged with proposal page)
+    Route::delete('kegiatan/{kegiatan}/rab/{file}', [KegiatanController::class, 'deleteRab'])->name('kegiatan.rab.delete');
+    Route::get('rab/download/{file}', [KegiatanController::class, 'downloadRab'])->name('kegiatan.rab.download');
+    Route::get('rab/preview/{file}', [KegiatanController::class, 'previewRab'])->name('kegiatan.rab.preview');
 
     // Laporan routes
     Route::get('laporan', [KegiatanController::class, 'indexLaporan'])->name('kegiatan.laporan.index');
     Route::get('kegiatan/{kegiatan}/laporan', [KegiatanController::class, 'showLaporan'])->name('kegiatan.laporan.show');
-    Route::get('kegiatan/{kegiatan}/laporan/upload', [KegiatanController::class, 'uploadLaporanForm'])->name('kegiatan.laporan.upload');
+    // Route::get('kegiatan/{kegiatan}/laporan/upload', [KegiatanController::class, 'uploadLaporanForm'])->name('kegiatan.laporan.upload'); // Deprecated: Upload is now integrated in show page
     Route::post('kegiatan/{kegiatan}/laporan', [KegiatanController::class, 'storeLaporan'])->name('kegiatan.laporan.store');
     Route::post('kegiatan/{kegiatan}/laporan/submit', [KegiatanController::class, 'submitLaporan'])->name('kegiatan.laporan.submit');
     Route::delete('kegiatan/{kegiatan}/laporan/{file}', [KegiatanController::class, 'deleteLaporan'])->name('kegiatan.laporan.delete');
     Route::get('laporan/download/{file}', [KegiatanController::class, 'downloadLaporan'])->name('kegiatan.laporan.download');
     Route::get('laporan/preview/{file}', [KegiatanController::class, 'previewLaporan'])->name('kegiatan.laporan.preview');
+
+    // SK Usulan routes
+    Route::get('sk-usulan/download/{file}', [KegiatanController::class, 'downloadSkUsulan'])->name('kegiatan.sk.download');
+    Route::get('sk-usulan/preview/{file}', [KegiatanController::class, 'previewSkUsulan'])->name('kegiatan.sk.preview');
+    Route::delete('kegiatan/{kegiatan}/sk-usulan/{file}', [KegiatanController::class, 'deleteSkUsulan'])->name('kegiatan.sk.delete');
 });
 
 // Test Toast route (hapus setelah testing selesai)

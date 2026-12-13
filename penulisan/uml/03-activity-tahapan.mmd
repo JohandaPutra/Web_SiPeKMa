@@ -1,0 +1,89 @@
+%%{init: {'theme':'default'}}%%
+graph TD
+    Start([🎬 START: Hima Buat Kegiatan]) --> Tahap1[📝 TAHAP 1: USULAN]
+    
+    %% TAHAP 1: USULAN
+    subgraph Usulan["TAHAP 1: USULAN"]
+        U1[Hima Isi Data Usulan:<br/>- Nama Kegiatan<br/>- Deskripsi<br/>- Tanggal & Tempat<br/>- Anggaran]
+        U2[Hima Submit Usulan]
+        U3[Approval Workflow:<br/>Pembina → Kaprodi → Wadek III]
+        U4{Hasil<br/>Approval?}
+        
+        U1 --> U2 --> U3 --> U4
+        U4 -->|Ditolak ❌| EndReject1([❌ END: Usulan Ditolak])
+        U4 -->|Revisi ⚠️| U1
+    end
+    
+    Tahap1 --> U1
+    U4 -->|Disetujui ✅| Transition1[🔄 Pindah ke Proposal<br/>Status: DRAFT]
+    
+    %% TAHAP 2: PROPOSAL
+    Transition1 --> Tahap2[📄 TAHAP 2: PROPOSAL]
+    
+    subgraph Proposal["TAHAP 2: PROPOSAL"]
+        P1[Hima Upload File Proposal<br/>Format: PDF/DOCX]
+        P2[Hima Submit Proposal]
+        P3[Approval Workflow:<br/>Pembina → Kaprodi → Wadek III]
+        P4{Hasil<br/>Approval?}
+        
+        P1 --> P2 --> P3 --> P4
+        P4 -->|Ditolak ❌| EndReject2([❌ END: Proposal Ditolak])
+        P4 -->|Revisi ⚠️| P1
+    end
+    
+    Tahap2 --> P1
+    P4 -->|Disetujui ✅| Transition2[🔄 Pindah ke Pendanaan<br/>Status: DRAFT]
+    
+    %% TAHAP 3: PENDANAAN
+    Transition2 --> Tahap3[💰 TAHAP 3: PENDANAAN]
+    
+    subgraph Pendanaan["TAHAP 3: PENDANAAN (RAB)"]
+        D1[Hima Upload RAB<br/>'Rencana Anggaran Biaya'<br/>Format: XLSX/PDF]
+        D2[Hima Submit RAB]
+        D3[Approval Workflow:<br/>Pembina → Kaprodi → Wadek III]
+        D4{Hasil<br/>Approval?}
+        
+        D1 --> D2 --> D3 --> D4
+        D4 -->|Ditolak ❌| EndReject3([❌ END: RAB Ditolak])
+        D4 -->|Revisi ⚠️| D1
+    end
+    
+    Tahap3 --> D1
+    D4 -->|Disetujui ✅| Transition3[🔄 Pindah ke Laporan<br/>Status: DRAFT]
+    
+    %% TAHAP 4: LAPORAN
+    Transition3 --> Tahap4[📊 TAHAP 4: LAPORAN]
+    
+    subgraph Laporan["TAHAP 4: LAPORAN (LPJ)"]
+        L1[Kegiatan Dilaksanakan<br/>'Event Execution']
+        L2[Hima Upload LPJ & Dokumentasi<br/>Format: PDF/ZIP]
+        L3[Hima Submit Laporan]
+        L4[Approval Workflow:<br/>Pembina → Kaprodi → Wadek III]
+        L5{Hasil<br/>Approval?}
+        
+        L1 --> L2 --> L3 --> L4 --> L5
+        L5 -->|Ditolak ❌| EndReject4([❌ END: Laporan Ditolak])
+        L5 -->|Revisi ⚠️| L2
+    end
+    
+    Tahap4 --> L1
+    L5 -->|Disetujui ✅| Complete[✅ KEGIATAN SELESAI<br/>Status: DISETUJUI]
+    
+    Complete --> EndSuccess([🎉 END: Kegiatan Berhasil Diselesaikan])
+    
+    %% Styling
+    classDef startEnd fill:#e1f5ff,stroke:#01579b,stroke-width:3px,color:#01579b
+    classDef tahap fill:#e8f5e9,stroke:#2e7d32,stroke-width:3px,color:#2e7d32,font-weight:bold
+    classDef process fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#000
+    classDef decision fill:#f3e5f5,stroke:#4a148c,stroke-width:2px,color:#4a148c
+    classDef transition fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#1565c0,font-weight:bold
+    classDef reject fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#c62828
+    classDef complete fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#2e7d32,font-weight:bold
+    
+    class Start,EndSuccess startEnd
+    class Tahap1,Tahap2,Tahap3,Tahap4 tahap
+    class U1,U2,U3,P1,P2,P3,D1,D2,D3,L1,L2,L3,L4 process
+    class U4,P4,D4,L5 decision
+    class Transition1,Transition2,Transition3 transition
+    class EndReject1,EndReject2,EndReject3,EndReject4 reject
+    class Complete complete

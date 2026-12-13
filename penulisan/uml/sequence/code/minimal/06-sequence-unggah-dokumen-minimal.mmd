@@ -1,0 +1,52 @@
+sequenceDiagram
+    title Sequence Diagram - Unggah Dokumen (Ultra-Minimal)
+    
+    actor H as Mahasiswa HIMA
+    participant V as View Form Upload
+    participant C as KegiatanController
+    participant M as Model Kegiatan
+    participant S as Storage
+    
+    H->>V: request GET /kegiatan/{id}/proposal/upload
+    V->>C: GET /kegiatan/{id}/proposal/upload
+    C->>C: Auth::user()
+    C->>M: find(id)
+    M-->>C: kembalikan instance
+    
+    alt authorization gagal
+        C-->>V: abort(403)
+        V-->>H: error 403
+    else authorization passed
+        C-->>V: return view('kegiatan.proposal.upload')
+        V-->>H: tampilkan form
+    end
+    
+    H->>V: submit file
+    V->>C: POST /kegiatan/{id}/proposal/store
+    C->>C: validate(request)
+    Note over C: PDF, max 5MB
+    
+    alt validation failed
+        C-->>V: redirect()->withErrors()
+        V-->>H: tampilkan error
+    else validation passed
+        C->>S: storeAs('proposals', filename, 'public')
+        
+        alt upload failed
+            S-->>C: throw Exception
+            C-->>V: redirect()->withErrors()
+            V-->>H: error upload
+        else upload success
+            S-->>C: kembalikan path
+            
+            alt status revisi
+                C->>S: delete(old_file)
+                S-->>C: konfirmasi deleted
+            end
+            
+            C->>M: KegiatanFile::create(file_data)
+            M-->>C: kembalikan instance
+            C-->>V: redirect()->with('success')
+            V-->>H: tampilkan proposal
+        end
+    end

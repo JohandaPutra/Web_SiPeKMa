@@ -1,0 +1,11 @@
+source_table,source_column,relationship_type,target_table,target_column,cardinality,description
+users,role_id,Foreign Key,roles,id,Many to 1,User belongs to one Role
+users,prodi_id,Foreign Key,prodis,id,Many to 1,User belongs to one Prodi
+kegiatans,user_id,Foreign Key,users,id,Many to 1,Kegiatan created by one User
+kegiatans,prodi_id,Foreign Key,prodis,id,Many to 1,Kegiatan belongs to one Prodi
+kegiatans,jenis_kegiatan_id,Foreign Key,jenis_kegiatans,id,Many to 1,Kegiatan categorized by one JenisKegiatan
+kegiatans,jenis_pendanaan_id,Foreign Key,jenis_pendanaans,id,Many to 1,Kegiatan funded by one JenisPendanaan
+approval_histories,kegiatan_id,Foreign Key,kegiatans,id,Many to 1,ApprovalHistory tracks one Kegiatan
+approval_histories,approver_user_id,Foreign Key,users,id,Many to 1,ApprovalHistory approved by one User
+kegiatan_files,kegiatan_id,Foreign Key,kegiatans,id,Many to 1,KegiatanFile attached to one Kegiatan
+kegiatan_files,uploaded_by,Foreign Key,users,id,Many to 1,KegiatanFile uploaded by one User

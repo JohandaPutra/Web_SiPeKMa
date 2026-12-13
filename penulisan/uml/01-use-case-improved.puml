@@ -1,0 +1,213 @@
+@startuml Use Case Diagram - SIPEKMA (Improved with Include/Extend)
+
+!theme plain
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title SIPEKMA - Use Case Diagram (Complete)\nDengan Include & Extend Relationships
+
+' === ACTORS ===
+actor "Hima\n(Himpunan Mahasiswa)" as Hima #LightBlue
+actor "Pembina Hima\n(Approver Level 1)" as Pembina #LightGreen
+actor "Kaprodi\n(Approver Level 2)" as Kaprodi #LightYellow
+actor "Wadek III\n(Approver Level 3)" as Wadek #LightCoral
+
+' === SYSTEM BOUNDARY ===
+rectangle "SIPEKMA System" {
+    
+    ' === AUTHENTICATION & SESSION ===
+    package "Authentication & Session" #EFEFEF {
+        usecase "<b>UC-00</b>\nLogin" as UC00 #E3F2FD
+        usecase "Autentikasi Data" as UC00a #FAFAFA
+        usecase "Verifikasi Role" as UC00b #FAFAFA
+        
+        usecase "<b>UC-09</b>\nLogout" as UC09 #FFEBEE
+        usecase "End Session" as UC09a #FAFAFA
+    }
+    
+    ' === MAIN FEATURES ===
+    package "Main Features" #F5F5F5 {
+        usecase "<b>UC-01</b>\nDashboard" as UC01 #FFF3E0
+        usecase "Notifikasi\nKegiatan" as UC01a #FAFAFA
+        usecase "Alert Deadline" as UC01b #FAFAFA
+        
+        usecase "<b>UC-02</b>\nKelola Kegiatan\n<i>(4 Tahap)</i>" as UC02 #FFE0B2
+        usecase "Validasi Data" as UC02a #FAFAFA
+        usecase "Detail Kegiatan" as UC02b #FAFAFA
+        
+        usecase "<b>UC-03</b>\nSubmit Kegiatan" as UC03 #B3E5FC
+        usecase "Validasi\nKelengkapan" as UC03a #FAFAFA
+        usecase "Update Status" as UC03b #FAFAFA
+    }
+    
+    ' === APPROVAL WORKFLOW ===
+    package "Approval Workflow" #E8F5E9 {
+        usecase "<b>UC-04</b>\nProses Approval" as UC04 #C8E6C9
+        usecase "Cek Approver\nRole" as UC04a #FAFAFA
+        usecase "Setujui" as UC04b #FAFAFA
+        usecase "Minta Revisi" as UC04c #FAFAFA
+        usecase "Tolak" as UC04d #FAFAFA
+    }
+    
+    ' === DOCUMENT MANAGEMENT ===
+    package "Document Management" #F3E5F5 {
+        usecase "<b>UC-05</b>\nUpload Dokumen\n<i>(Proposal, RAB, LPJ)</i>" as UC05 #E1BEE7
+        usecase "Validasi File" as UC05a #FAFAFA
+    }
+    
+    ' === REPORTING & HISTORY ===
+    package "Reporting & History" #E0F2F1 {
+        usecase "<b>UC-06</b>\nRiwayat Kegiatan" as UC06 #B2DFDB
+        usecase "Filter Data" as UC06a #FAFAFA
+        usecase "Detail Kegiatan" as UC06b #FAFAFA
+        usecase "Export Data\n<i>(Wadek Only)</i>" as UC06c #FAFAFA
+    }
+    
+    ' === MASTER DATA MANAGEMENT ===
+    package "Master Data Management" #FFF8E1 {
+        usecase "<b>UC-07</b>\nManajemen\nMaster Data" as UC07 #FFF9C4
+        usecase "Kelola\nProgram Studi" as UC07a #FAFAFA
+        usecase "Kelola Jenis\nKegiatan" as UC07b #FAFAFA
+        usecase "Kelola Jenis\nPendanaan" as UC07c #FAFAFA
+    }
+    
+    ' === USER MANAGEMENT ===
+    package "User Management" #FCE4EC {
+        usecase "<b>UC-08</b>\nManajemen\nPengguna" as UC08 #F8BBD0
+        usecase "CRUD User" as UC08a #FAFAFA
+        usecase "Reset Password" as UC08b #FAFAFA
+    }
+}
+
+' === ACTOR RELATIONSHIPS ===
+
+' All Actors - Authentication
+Hima --> UC00
+Pembina --> UC00
+Kaprodi --> UC00
+Wadek --> UC00
+
+' All Actors - Dashboard
+Hima --> UC01
+Pembina --> UC01
+Kaprodi --> UC01
+Wadek --> UC01
+
+' All Actors - Logout
+Hima --> UC09
+Pembina --> UC09
+Kaprodi --> UC09
+Wadek --> UC09
+
+' Hima - Core Features
+Hima --> UC02
+Hima --> UC03
+Hima --> UC05
+
+' Approvers - Approval Workflow
+Pembina --> UC04
+Kaprodi --> UC04
+Wadek --> UC04
+
+' All Actors - Riwayat
+Hima --> UC06
+Pembina --> UC06
+Kaprodi --> UC06
+Wadek --> UC06
+
+' Wadek III - Admin Functions
+Wadek --> UC07
+Wadek --> UC08
+
+' === INCLUDE RELATIONSHIPS (Mandatory Dependencies) ===
+
+UC00 ..> UC00a : <<include>>
+UC00 ..> UC00b : <<include>>
+
+UC02 ..> UC02a : <<include>>
+
+UC03 ..> UC03a : <<include>>
+UC03 ..> UC03b : <<include>>
+
+UC04 ..> UC04a : <<include>>
+
+UC05 ..> UC05a : <<include>>
+
+UC06 ..> UC06a : <<include>>
+
+UC08 ..> UC08a : <<include>>
+
+UC09 ..> UC09a : <<include>>
+
+' === EXTEND RELATIONSHIPS (Optional Extensions) ===
+
+UC01a ..> UC01 : <<extend>>
+UC01b ..> UC01 : <<extend>>
+
+UC02b ..> UC02 : <<extend>>
+
+UC04b ..> UC04 : <<extend>>
+UC04c ..> UC04 : <<extend>>
+UC04d ..> UC04 : <<extend>>
+
+UC06b ..> UC06 : <<extend>>
+UC06c ..> UC06 : <<extend>>
+
+UC07a ..> UC07 : <<extend>>
+UC07b ..> UC07 : <<extend>>
+UC07c ..> UC07 : <<extend>>
+
+UC08b ..> UC08 : <<extend>>
+
+' === NOTES ===
+
+note right of UC00
+<b>Authentication</b>
+Semua user WAJIB login
+sebelum akses sistem.
+
+<<include>> relationships
+menunjukkan dependency
+yang tidak bisa di-skip.
+end note
+
+note right of UC04
+<b>Sequential Approval</b>
+1. Pembina Hima (Level 1)
+2. Kaprodi (Level 2)
+3. Wadek III (Level 3)
+
+<<extend>> menunjukkan
+3 kemungkinan keputusan:
+- Setujui
+- Minta Revisi
+- Tolak
+end note
+
+note right of UC02
+<b>Kelola Kegiatan</b>
+Berlaku untuk 4 tahap:
+- Usulan
+- Proposal
+- Pendanaan
+- Laporan
+
+<<include>> Validasi Data
+untuk semua tahap.
+
+<<extend>> Detail Kegiatan
+jika user ingin lihat detail.
+end note
+
+note bottom
+<b>SIPEKMA - Complete Use Case Diagram</b>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Total: <b>9 Main Use Cases</b> + <b>22 Sub Use Cases</b> = <b>31 Use Cases</b>
+Actors: <b>4 Primary Users</b>
+Coverage: <b>100% System Requirements</b>
+
+<b>Include</b> = Mandatory dependency (tidak bisa di-skip)
+<b>Extend</b> = Optional/conditional (bisa terjadi atau tidak)
+end note
+
+@enduml

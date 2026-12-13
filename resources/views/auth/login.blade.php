@@ -55,7 +55,7 @@
             <div class="text-center mb-4 d-flex align-items-center justify-content-center flex-wrap">
               <img src="{{ asset('assets/img/icons/Logo-UNJA.png') }}" alt="Logo UNJA" height="100" class="me-3">
               <div class="text-center">
-                <h1 class="m-0 text-primary fw-bold">SIPEKMA</h1>
+                <h1 class="m-0 text-primary fw-bold">SIPEKMA V.2</h1>
                 <p class="m-0 text-muted">Sistem Informasi Pengelolaan Kegiatan Mahasiswa</p>
               </div>
             </div>

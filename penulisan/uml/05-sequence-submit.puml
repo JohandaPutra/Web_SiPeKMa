@@ -1,0 +1,205 @@
+@startuml Sequence Diagram - Submit & Approve Happy Path
+
+!theme plain
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+title Submit & Approve Usulan Kegiatan (Happy Path)
+
+actor "Hima\n(Mahasiswa)" as Hima
+participant "Browser" as Browser
+participant "KegiatanController" as Controller
+participant "Kegiatan\n(Model)" as Kegiatan
+participant "ApprovalHistory\n(Model)" as Approval
+database "MySQL\nDatabase" as DB
+
+== Scenario 1: Hima Submit Usulan ==
+
+Hima -> Browser: Buka halaman usulan
+Browser -> Controller: GET /kegiatan/{id}
+Controller -> Kegiatan: find(id)
+Kegiatan -> DB: SELECT * FROM kegiatans WHERE id = ?
+DB --> Kegiatan: Return data
+Kegiatan --> Controller: Kegiatan object
+Controller --> Browser: View kegiatan/show.blade.php
+Browser --> Hima: Tampilkan detail usulan
+
+note over Hima
+  Hima review data usulan
+  Pastikan semua field lengkap
+end note
+
+Hima -> Browser: Click "Submit untuk Persetujuan"
+Browser -> Controller: POST /kegiatan/{id}/submit
+
+note over Controller
+  Validasi:
+  - User adalah Hima pemilik
+  - Status = 'draft' atau 'revisi'
+end note
+
+Controller -> Kegiatan: Cek status kegiatan
+Kegiatan -> DB: SELECT status, user_id\nFROM kegiatans WHERE id = ?
+DB --> Kegiatan: status = 'draft'
+Kegiatan --> Controller: Valid untuk submit
+
+alt Status bukan draft/revisi
+    Controller --> Browser: Error: "Kegiatan sudah disubmit"
+    Browser --> Hima: Tampilkan error message
+else Status valid (draft atau revisi)
+    Controller -> Kegiatan: update()
+    activate Kegiatan
+    note right of Kegiatan
+      status = 'dikirim'
+      current_approver_role = 'pembina_hima'
+    end note
+    Kegiatan -> DB: UPDATE kegiatans SET\nstatus = 'dikirim',\ncurrent_approver_role = 'pembina_hima'\nWHERE id = ?
+    DB --> Kegiatan: Update success
+    deactivate Kegiatan
+    
+    Controller --> Browser: Redirect /kegiatan/{id}
+    Browser --> Hima: Success: "Usulan berhasil disubmit.\nMenunggu persetujuan Pembina Hima."
+end
+
+== Scenario 2: Pembina Hima Approve ==
+
+actor "Pembina Hima" as Pembina
+
+Pembina -> Browser: Buka halaman usulan\n(filter: menunggu saya)
+Browser -> Controller: GET /kegiatan?filter=pending-me
+Controller -> Kegiatan: where('current_approver_role', 'pembina_hima')\n->where('status', 'dikirim')
+Kegiatan -> DB: SELECT * FROM kegiatans\nWHERE current_approver_role = 'pembina_hima'\nAND status = 'dikirim'
+DB --> Kegiatan: List kegiatans
+Kegiatan --> Controller: Collection
+Controller --> Browser: View with data
+Browser --> Pembina: Tampilkan list usulan pending
+
+Pembina -> Browser: Click "Detail" usulan
+Browser -> Controller: GET /kegiatan/{id}
+Controller -> Kegiatan: find(id)
+Kegiatan -> DB: SELECT * FROM kegiatans WHERE id = ?
+DB --> Kegiatan: Kegiatan data
+
+Controller -> Approval: where('kegiatan_id', id)->get()
+Approval -> DB: SELECT * FROM approval_histories\nWHERE kegiatan_id = ?
+DB --> Approval: History records
+Approval --> Controller: Collection
+
+Controller --> Browser: View dengan data + histories
+Browser --> Pembina: Tampilkan detail + approval history
+
+note over Pembina
+  Pembina review usulan:
+  - Cek kelayakan kegiatan
+  - Cek alignment dengan prodi
+  - Cek budget realistis
+end note
+
+Pembina -> Browser: Click "Setujui"
+Browser -> Controller: POST /kegiatan/{id}/approve
+
+note over Controller
+  Validasi approver:
+  - User role = pembina_hima
+  - current_approver_role = 'pembina_hima'
+end note
+
+Controller -> Kegiatan: Cek current_approver_role
+Kegiatan -> DB: SELECT current_approver_role\nFROM kegiatans WHERE id = ?
+DB --> Kegiatan: 'pembina_hima'
+Kegiatan --> Controller: Valid approver
+
+alt Approver tidak sesuai
+    Controller --> Browser: Error: "Belum waktunya Anda approve"
+    Browser --> Pembina: Tampilkan error
+else Approver sesuai
+    ' Create approval history
+    Controller -> Approval: create()
+    activate Approval
+    note right of Approval
+      kegiatan_id = {id}
+      approver_user_id = {pembina_id}
+      approver_role = 'pembina_hima'
+      action = 'disetujui'
+      tahap = 'usulan'
+      approved_at = now()
+    end note
+    Approval -> DB: INSERT INTO approval_histories
+    DB --> Approval: Insert success
+    deactivate Approval
+    
+    ' Update kegiatan
+    Controller -> Kegiatan: update()
+    activate Kegiatan
+    note right of Kegiatan
+      Next approver: Kaprodi
+      current_approver_role = 'kaprodi'
+    end note
+    Kegiatan -> DB: UPDATE kegiatans SET\ncurrent_approver_role = 'kaprodi'\nWHERE id = ?
+    DB --> Kegiatan: Update success
+    deactivate Kegiatan
+    
+    Controller --> Browser: Redirect /kegiatan
+    Browser --> Pembina: Success: "Usulan berhasil disetujui.\nMenunggu persetujuan Kaprodi."
+end
+
+== Scenario 3: Kaprodi Approve ==
+
+actor "Kaprodi" as Kaprodi
+
+note over Kaprodi, Controller
+  Flow sama seperti Pembina approve
+  (Omitted untuk simplicity)
+end note
+
+Kaprodi -> Browser: Review & approve usulan
+Browser -> Controller: POST /kegiatan/{id}/approve
+Controller -> Approval: create(role: 'kaprodi', action: 'disetujui')
+Approval -> DB: INSERT approval history
+DB --> Approval: Success
+
+Controller -> Kegiatan: update(current_approver_role: 'wadek_iii')
+Kegiatan -> DB: UPDATE kegiatans
+DB --> Kegiatan: Success
+
+Controller --> Browser: Redirect
+Browser --> Kaprodi: Success: "Usulan disetujui.\nMenunggu persetujuan Wadek III."
+
+== Scenario 4: Wadek III Approve (Final) ==
+
+actor "Wadek III" as Wadek
+
+Wadek -> Browser: Review & approve usulan
+Browser -> Controller: POST /kegiatan/{id}/approve
+Controller -> Approval: create(role: 'wadek_iii', action: 'disetujui')
+Approval -> DB: INSERT approval history
+DB --> Approval: Success
+
+note over Controller
+  Wadek approve = Pindah tahap!
+  Approval selesai, kegiatan lanjut
+  ke tahap berikutnya
+end note
+
+Controller -> Kegiatan: update()
+activate Kegiatan
+note right of Kegiatan
+  Pindah tahap:
+  tahap = 'proposal'
+  status = 'draft'
+  current_approver_role = NULL
+end note
+Kegiatan -> DB: UPDATE kegiatans SET\ntahap = 'proposal',\nstatus = 'draft',\ncurrent_approver_role = NULL\nWHERE id = ?
+DB --> Kegiatan: Update success
+deactivate Kegiatan
+
+Controller --> Browser: Redirect
+Browser --> Wadek: Success: "Usulan telah disetujui!\nKegiatan pindah ke tahap Proposal.\nSilakan minta Hima upload proposal."
+
+note over Hima
+  Hima mendapat notifikasi:
+  "Usulan Anda telah disetujui!
+  Silakan upload file proposal."
+end note
+
+@enduml

@@ -1,0 +1,36 @@
+sequenceDiagram
+    title Sequence Diagram - Melihat Detail Riwayat Kegiatan
+    
+    actor U as User HIMA
+    participant V as View Detail Riwayat
+    participant C as KegiatanController
+    participant M as Model Kegiatan
+    
+    Note over U,M: Lihat detail riwayat kegiatan dengan history approval
+    
+    U->>V: klik lihat detail riwayat
+    V->>C: GET /kegiatan/{id}/riwayat (showRiwayat method)
+    C->>C: Auth::user()
+    C->>C: user->isHima() || user->isPembina() || user->isKaprodi()
+    
+    alt beda prodi (non-wadek)
+        C->>C: kegiatan->prodi_id !== user->prodi_id
+        C-->>V: abort(403, 'Unauthorized')
+        V-->>U: tampilkan error 403
+    else akses valid atau wadek
+        C->>M: kegiatan->load(['user', 'prodi', 'jenisKegiatan', 'jenisPendanaan', 'approvalHistories.approver', 'files'])
+        Note over M: eager loading 6 relasi untuk detail lengkap
+        M-->>C: kembalikan Kegiatan dengan relasi
+        
+        C->>C: approvalsByTahap = approvalHistories->groupBy('tahap')
+        Note over C: group approval: usulan, proposal, pendanaan, laporan
+        
+        C->>C: proposalFile = files->where('tahap', 'proposal')->first()
+        C->>C: rabFile = files->where('tahap', 'pendanaan')->first()
+        C->>C: laporanFile = files->where('tahap', 'laporan')->first()
+        
+        C-->>V: return view('kegiatan.riwayat.show', compact('kegiatan', 'approvalsByTahap', 'proposalFile', 'rabFile', 'laporanFile'))
+        V-->>U: tampilkan detail riwayat dengan timeline approval dan file lampiran
+    end
+    
+    Note over U,M: Timeline approval per tahap dan download file tersedia

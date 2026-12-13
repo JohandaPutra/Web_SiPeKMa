@@ -25,6 +25,16 @@
 
 @include('_partials/toast')
 
+@php
+    // Check edit permission
+    $canEdit = auth()->user()->isHima() 
+               && $kegiatan->user_id === auth()->id() 
+               && in_array($kegiatan->status, ['draft', 'revisi']);
+@endphp
+
+<form action="{{ route('kegiatan.laporan.store', $kegiatan) }}" method="POST" enctype="multipart/form-data" id="laporanForm">
+@csrf
+
 <div class="row">
     <!-- Main Content -->
     <div class="col-lg-8">
@@ -81,17 +91,50 @@
                         @endif
                     </div>
                 </div>
-                <div class="row">
+                <div class="row mb-3">
                     <div class="col-sm-4"><strong>Prodi:</strong></div>
                     <div class="col-sm-8">
                         <span class="badge bg-label-secondary">{{ $kegiatan->prodi->nama_prodi }}</span>
                     </div>
                 </div>
+
+                <!-- SK Usulan -->
+                @php
+                    $skFile = $kegiatan->getSkUsulanFile();
+                @endphp
+
+                @if($skFile)
+                <div class="row">
+                    <div class="col-sm-4"><strong>SK:</strong></div>
+                    <div class="col-sm-8">
+                        <div class="d-flex flex-column gap-2">
+                            <span>{{ $skFile->file_name }}</span>
+                            <div class="btn-group w-100 w-sm-auto">
+                                <a href="{{ route('kegiatan.sk.preview', $skFile) }}" 
+                                   target="_blank" 
+                                   class="btn btn-sm btn-primary">
+                                    <i class="bx bx-show me-1"></i> Preview
+                                </a>
+                                <a href="{{ route('kegiatan.sk.download', $skFile) }}" 
+                                   class="btn btn-sm btn-info">
+                                    <i class="bx bx-download me-1"></i> Download
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @else
+                <div class="row">
+                    <div class="col-sm-4"><strong>SK:</strong></div>
+                    <div class="col-sm-8">
+                        <span class="badge bg-label-warning">Belum diunggah</span>
+                    </div>
+                </div>
+                @endif
             </div>
         </div>
 
         <!-- File LPJ -->
-        @if($laporanFile)
         <div class="card mb-4">
             <div class="card-header">
                 <h5 class="card-title mb-0">
@@ -99,96 +142,97 @@
                 </h5>
             </div>
             <div class="card-body">
-                {{-- OPSI 2: Icon & info sejajar, button di bawah (MOBILE) --}}
-                <div class="d-md-none">
-                    <div class="d-flex align-items-start mb-3">
-                        <div class="flex-shrink-0">
-                            <span class="badge bg-success p-3">
-                                <i class="bx bx-file-blank icon-file-lg"></i>
-                            </span>
-                        </div>
-                        <div class="flex-grow-1 ms-3">
-                            <h6 class="mb-1">{{ $laporanFile->file_name }}</h6>
-                            <div class="text-muted small">
-                                <div class="mb-1">
-                                    <i class="bx bx-calendar me-1"></i>
-                                    {{ $laporanFile->uploaded_at->format('d M Y H:i') }}
-                                </div>
-                                <div class="mb-1">
-                                    <i class="bx bx-data me-1"></i>
-                                    {{ $laporanFile->fileSizeFormatted }}
-                                </div>
-                                <div>
-                                    <i class="bx bx-user me-1"></i>
-                                    {{ $laporanFile->uploader->username }}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <a href="{{ route('kegiatan.laporan.download', $laporanFile->id) }}"
-                           class="btn btn-primary w-100">
-                            <i class="bx bx-download me-1"></i> Download File LPJ
-                        </a>
+                {{-- Upload Form (hanya tampil jika canEdit) --}}
+                @if($canEdit)
+                <div class="mb-4">
+                    <label for="file" class="form-label">
+                        {{ $laporanFile ? 'Upload Ulang File LPJ' : 'Upload File LPJ' }}
+                        @if(!$laporanFile)
+                        <span class="text-danger">*</span>
+                        @endif
+                    </label>
+                    <input
+                        type="file"
+                        class="form-control @error('file') is-invalid @enderror"
+                        id="file"
+                        name="file"
+                        accept=".pdf">
+                    @error('file')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                    <div class="form-text">
+                        <ul class="mb-0 ps-3">
+                            <li>Format file harus PDF</li>
+                            <li>Ukuran maksimal 10 MB</li>
+                            <li>File baru akan menggantikan file lama (jika ada)</li>
+                        </ul>
                     </div>
                 </div>
+                @endif
 
-                {{-- DESKTOP LAYOUT (unchanged) --}}
-                <div class="d-none d-md-flex align-items-center mb-3">
-                    <div class="flex-shrink-0">
-                        <span class="badge bg-success p-3">
-                            <i class="bx bx-file-blank icon-file-lg"></i>
+                {{-- Display File yang Sudah Diupload --}}
+                @if($laporanFile)
+                <div class="mb-3">
+                    <label class="form-label fw-bold">File LPJ Saat Ini:</label>
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="badge bg-success p-2">
+                            <i class="bx bx-file-blank" style="font-size: 1.2rem;"></i>
                         </span>
-                    </div>
-                    <div class="flex-grow-1 ms-3">
-                        <h6 class="mb-1">{{ $laporanFile->file_name }}</h6>
-                        <div class="text-muted small">
-                            <span class="me-3 d-inline-block">
-                                <i class="bx bx-calendar me-1"></i>
+                        <div class="flex-grow-1">
+                            <div class="fw-medium">{{ $laporanFile->file_name }}</div>
+                            <small class="text-muted">
+                                {{ $laporanFile->fileSizeFormatted }} • 
                                 {{ $laporanFile->uploaded_at->format('d M Y H:i') }}
-                            </span>
-                            <span class="me-3 d-inline-block">
-                                <i class="bx bx-data me-1"></i>
-                                {{ $laporanFile->fileSizeFormatted }}
-                            </span>
-                            <span class="d-inline-block">
-                                <i class="bx bx-user me-1"></i>
-                                {{ $laporanFile->uploader->username }}
-                            </span>
+                            </small>
                         </div>
                     </div>
-                    <div class="flex-shrink-0 ms-2">
-                        <a href="{{ route('kegiatan.laporan.download', $laporanFile->id) }}"
-                           class="btn btn-primary btn-sm">
-                            <i class="bx bx-download me-1"></i> Download
+
+                    {{-- Action Buttons --}}
+                    <div class="btn-group mb-3">
+                        <a href="{{ route('kegiatan.laporan.preview', $laporanFile->id) }}" 
+                           target="_blank"
+                           class="btn btn-primary">
+                            <i class="bx bx-show"></i> Preview
                         </a>
+                        <a href="{{ route('kegiatan.laporan.download', $laporanFile->id) }}" 
+                           class="btn btn-info">
+                            <i class="bx bx-download"></i> Download
+                        </a>
+                        @if($canEdit && $kegiatan->status === 'draft')
+                        <button type="button" 
+                                class="btn btn-danger"
+                                data-bs-toggle="modal"
+                                data-bs-target="#deleteLaporanModal">
+                            <i class="bx bx-trash"></i> Hapus
+                        </button>
+                        @endif
+                    </div>
+
+                    {{-- Desktop Inline Preview --}}
+                    <div class="d-none d-md-block">
+                        <iframe
+                            src="{{ route('kegiatan.laporan.preview', $laporanFile->id) }}"
+                            width="100%"
+                            height="600px"
+                            style="border: 1px solid #ddd; border-radius: 0.375rem;">
+                        </iframe>
+                    </div>
+                    <div class="alert alert-info d-md-none mb-0">
+                        <i class="bx bx-info-circle me-1"></i>
+                        Preview tidak tersedia di mobile. Gunakan tombol Preview atau Download.
                     </div>
                 </div>
-
-                <!-- PDF Viewer -->
-                <div class="border rounded p-2 bg-light d-none d-md-block">
-                    <iframe
-                        src="{{ route('kegiatan.laporan.preview', $laporanFile->id) }}"
-                        width="100%"
-                        height="600px"
-                        style="border: none;">
-                    </iframe>
+                @else
+                <div class="alert alert-warning text-center py-4 mb-0">
+                    <i class="bx bx-info-circle bx-lg mb-2"></i>
+                    <p class="mb-0"><strong>Belum ada file LPJ yang diupload.</strong></p>
+                    @if($canEdit)
+                    <small class="text-muted">Gunakan form di atas untuk upload file LPJ.</small>
+                    @endif
                 </div>
-                <div class="alert alert-info d-md-none mb-0">
-                    <i class="bx bx-info-circle me-2"></i>
-                    <strong>Preview tidak tersedia di mobile.</strong> Silakan gunakan tombol Download untuk melihat file.
-                </div>
+                @endif
             </div>
         </div>
-        @else
-        <div class="card mb-4">
-            <div class="card-body text-center py-5">
-                <i class="bx bx-file-blank bx-lg text-muted mb-3"></i>
-                <h5 class="text-muted">Belum Ada File LPJ</h5>
-                <p class="text-muted">Silakan upload dokumen LPJ Anda.</p>
-            </div>
-        </div>
-        @endif
 
         <!-- History Approval -->
         <div class="card mb-4">
@@ -354,7 +398,7 @@
         @if(Auth::user()->isHima() && $kegiatan->user_id === Auth::user()->id)
         <div class="card mb-4">
             <div class="card-header">
-                <h5 class="card-title mb-0">Tindakan</h5>
+                <h5 class="card-title mb-0">Aksi</h5>
             </div>
             <div class="card-body">
                 <!-- Info jika laporan sudah selesai -->
@@ -370,56 +414,24 @@
                 </div>
                 @endif
 
-                <!-- Tombol aksi hanya muncul jika laporan masih aktif (belum selesai) -->
-                @if(!$laporanCompleted && !$laporanDitolak)
-                    @if($kegiatan->status === 'draft')
-                        @if($laporanFile)
-                        <!-- Submit Button -->
-                        <form action="{{ route('kegiatan.laporan.submit', $kegiatan) }}" method="POST" class="mb-2">
-                            @csrf
-                            <button type="submit" class="btn btn-success w-100"
-                                    onclick="return confirm('Yakin ingin submit LPJ untuk persetujuan?')">
-                                <i class="bx bx-send me-1"></i> Submit untuk Persetujuan
-                            </button>
-                        </form>
-
-                        <!-- Edit Button -->
-                        <a href="{{ route('kegiatan.laporan.upload', $kegiatan) }}" class="btn btn-primary w-100 mb-2">
-                            <i class="bx bx-edit me-1"></i> Edit LPJ
-                        </a>
-
-                        <!-- Delete Button -->
-                        <form action="{{ route('kegiatan.laporan.delete', [$kegiatan, $laporanFile]) }}" method="POST" class="mb-2">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-danger w-100"
-                                    onclick="return confirm('Yakin ingin menghapus LPJ ini?')">
-                                <i class="bx bx-trash me-1"></i> Hapus LPJ
-                            </button>
-                        </form>
-                        @else
-                        <!-- Upload Button -->
-                        <a href="{{ route('kegiatan.laporan.upload', $kegiatan) }}" class="btn btn-primary w-100 mb-2">
-                            <i class="bx bx-upload me-1"></i> Upload LPJ
-                        </a>
-                        @endif
-
-                    @elseif($kegiatan->status === 'revisi')
-                    <!-- Submit Button (jika ada file) -->
+                <!-- Tombol aksi hanya muncul jika laporan masih bisa diedit (draft/revisi) -->
+                @if($canEdit && !$laporanCompleted && !$laporanDitolak)
                     @if($laporanFile)
-                    <form action="{{ route('kegiatan.laporan.submit', $kegiatan) }}" method="POST" class="mb-2">
-                        @csrf
-                        <button type="submit" class="btn btn-success w-100"
-                                onclick="return confirm('Yakin ingin submit LPJ untuk persetujuan?')">
-                            <i class="bx bx-send me-1"></i> Submit untuk Persetujuan
-                        </button>
-                    </form>
-                    @endif
-
-                    <!-- Edit Button -->
-                    <a href="{{ route('kegiatan.laporan.upload', $kegiatan) }}" class="btn btn-warning w-100 mb-2">
-                        <i class="bx bx-edit me-1"></i> {{ $laporanFile ? 'Edit & Upload Ulang LPJ' : 'Upload LPJ' }}
-                    </a>
+                    {{-- Simpan & Ajukan Button --}}
+                    <button type="button" 
+                            class="btn btn-success w-100 mb-2"
+                            onclick="submitLaporan()">
+                        <i class="bx bx-send me-1"></i> Simpan & Ajukan Laporan
+                    </button>
+                    @else
+                    {{-- Simpan Button (jika file belum diupload) --}}
+                    <button type="submit" class="btn btn-primary w-100 mb-2">
+                        <i class="bx bx-save me-1"></i> Simpan Perubahan
+                    </button>
+                    <div class="alert alert-info small mb-2">
+                        <i class="bx bx-info-circle me-1"></i>
+                        Upload file LPJ terlebih dahulu untuk mengajukan.
+                    </div>
                     @endif
 
                     <hr class="my-3">
@@ -497,10 +509,98 @@
         @endif
     </div>
 </div>
+</form>
 
 <!-- Approval Modals (reuse from main kegiatan) -->
 @include('kegiatan._partials.approval-modals')
 
+{{-- Modal: Submit Laporan Confirmation --}}
+<div class="modal fade" id="submitLaporanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Konfirmasi Submit</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Apakah Anda yakin ingin <strong>mengajukan Laporan Pertanggungjawaban (LPJ)</strong> ini?</p>
+                <p class="text-muted small">Data Anda akan disimpan dan laporan akan diajukan untuk proses persetujuan.</p>
+                <p class="text-warning small"><strong>Perhatian:</strong> Setelah diajukan, laporan tidak dapat diubah sampai ada permintaan revisi.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-success" onclick="confirmSubmit()">
+                    <i class="bx bx-send me-1"></i> Ya, Simpan & Ajukan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal: Delete LPJ Confirmation --}}
+@if($laporanFile && $canEdit)
+<div class="modal fade" id="deleteLaporanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Konfirmasi Hapus</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Apakah Anda yakin ingin <strong>menghapus file LPJ</strong>?</p>
+                <p class="text-danger small">File yang dihapus tidak dapat dikembalikan.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Batal</button>
+                <form action="{{ route('kegiatan.laporan.delete', [$kegiatan, $laporanFile]) }}" method="POST" class="d-inline">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bx bx-trash me-1"></i> Ya, Hapus
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
+@endsection
+
+@section('page-script')
+<script>
+// Submit laporan function
+function submitLaporan() {
+    // Show modal
+    var modal = new bootstrap.Modal(document.getElementById('submitLaporanModal'));
+    modal.show();
+}
+
+function confirmSubmit() {
+    // Add hidden input to indicate submission
+    const form = document.getElementById('laporanForm');
+    
+    // Remove any existing submit indicator
+    const existingInput = form.querySelector('input[name="submit_laporan"]');
+    if (existingInput) {
+        existingInput.remove();
+    }
+    
+    // Add submit indicator
+    const submitInput = document.createElement('input');
+    submitInput.type = 'hidden';
+    submitInput.name = 'submit_laporan';
+    submitInput.value = '1';
+    form.appendChild(submitInput);
+    
+    // Close modal and submit form
+    var modal = bootstrap.Modal.getInstance(document.getElementById('submitLaporanModal'));
+    modal.hide();
+    
+    // Submit form
+    form.submit();
+}
+</script>
 @endsection
 
 @section('page-style')

@@ -1,0 +1,210 @@
+sequenceDiagram
+    participant H as 👤 Hima
+    participant B as 🌐 Browser
+    participant KC as 🎯 KegiatanController
+    participant KM as 📦 Kegiatan Model
+    participant AH as 📋 ApprovalHistory Model
+    participant DB as 🗄️ Database
+    
+    Note over H,DB: SCENARIO: Kaprodi Minta Revisi
+    
+    participant K as 👤 Kaprodi
+    
+    K->>B: Buka detail usulan
+    B->>KC: GET /kegiatan/{id}
+    KC->>KM: find(id)->with('approvalHistories')
+    KM->>DB: SELECT * FROM kegiatans WHERE id = ?
+    DB-->>KM: Kegiatan data
+    
+    KC->>AH: Eager load histories
+    AH->>DB: SELECT * FROM approval_histories<br/>WHERE kegiatan_id = ?
+    DB-->>AH: Approval records
+    AH-->>KC: Collection histories
+    
+    KM-->>KC: Kegiatan + histories
+    KC-->>B: View kegiatan/show.blade.php
+    B-->>K: Tampilkan detail usulan + approval timeline
+    
+    Note over K: Kaprodi review usulan<br/>Menemukan kekurangan:<br/>- Anggaran perlu penyesuaian<br/>- Jadwal perlu diubah
+    
+    K->>B: Click "Minta Revisi"
+    B->>K: Tampilkan modal input komentar
+    
+    Note over K: Kaprodi WAJIB isi alasan revisi
+    
+    K->>B: Isi komentar revisi:<br/>"Anggaran terlalu besar untuk jenis kegiatan ini.<br/>Harap kurangi menjadi max Rp 5jt"
+    K->>B: Click "Submit Revisi"
+    B->>KC: POST /kegiatan/{id}/revisi<br/>+ comment (wajib)
+    
+    Note over KC: Validasi request
+    
+    KC->>KC: Validate comment field
+    
+    alt Comment kosong atau kurang dari 10 karakter
+        KC-->>B: Error 422: Validation failed<br/>"Alasan revisi wajib diisi (min 10 karakter)"
+        B-->>K: Tampilkan validation error
+    else Comment valid
+        Note over KC: Proceed dengan revisi
+        
+        KC->>KC: Check approver authorization
+        Note over KC: Pastikan Kaprodi adalah<br/>current_approver yang sesuai
+        
+        KC->>KM: Cek current_approver_role
+        KM->>DB: SELECT current_approver_role<br/>FROM kegiatans WHERE id = ?
+        DB-->>KM: current_approver_role = 'kaprodi'
+        KM-->>KC: Valid approver
+        
+        Note over KC: Create approval history dengan action 'revisi'
+        
+        KC->>AH: Create approval record
+        activate AH
+        Note over AH: approver_user_id = Kaprodi ID<br/>approver_role = 'kaprodi'<br/>action = 'revisi'<br/>comment = "{alasan revisi}"<br/>tahap = 'usulan'
+        AH->>DB: INSERT INTO approval_histories<br/>(kegiatan_id, approver_user_id,<br/>approver_role, action, comment,<br/>tahap, approved_at)
+        DB-->>AH: Insert success (history ID)
+        deactivate AH
+        
+        Note over KC: Update status kegiatan ke 'revisi'<br/>current_approver_role TETAP 'kaprodi'
+        
+        KC->>KM: Update kegiatan
+        activate KM
+        Note over KM: status = 'revisi'<br/>current_approver_role = 'kaprodi' (tetap)<br/><br/>Kenapa tetap?<br/>Setelah Hima re-submit,<br/>akan kembali ke Kaprodi
+        KM->>DB: UPDATE kegiatans SET<br/>status = 'revisi',<br/>current_approver_role = 'kaprodi'<br/>WHERE id = ?
+        DB-->>KM: Update success
+        deactivate KM
+        
+        Note over KC: Send notification to Hima
+        KC->>KC: (Future) Send email/push notification
+        
+        KC-->>B: Redirect to index
+        B-->>K: Success: "Revisi berhasil dikirim ke Hima"
+    end
+    
+    Note over H,DB: Hima Edit & Re-submit Setelah Revisi
+    
+    Note over H: Hima mendapat notifikasi:<br/>"Usulan Anda diminta revisi oleh Kaprodi"
+    
+    H->>B: Buka halaman usulan
+    B->>KC: GET /kegiatan/{id}
+    KC->>KM: find(id)
+    KM->>DB: SELECT * FROM kegiatans WHERE id = ?
+    DB-->>KM: Kegiatan data (status: 'revisi')
+    
+    KC->>AH: Load approval histories
+    AH->>DB: SELECT * FROM approval_histories<br/>WHERE kegiatan_id = ?<br/>ORDER BY approved_at DESC
+    DB-->>AH: Histories (termasuk revisi dari Kaprodi)
+    AH-->>KC: Collection
+    
+    KM-->>KC: Kegiatan object
+    KC-->>B: View with badge "REVISI"
+    B-->>H: Tampilkan usulan + catatan revisi
+    
+    Note over H: Hima lihat catatan revisi dari Kaprodi:<br/>"Anggaran terlalu besar..."<br/><br/>Hima memutuskan untuk edit
+    
+    H->>B: Click "Edit Usulan"
+    B->>KC: GET /kegiatan/{id}/edit
+    KC->>KM: find(id)
+    KM->>DB: SELECT * FROM kegiatans WHERE id = ?
+    DB-->>KM: Kegiatan data
+    KM-->>KC: Kegiatan object
+    KC-->>B: View edit form dengan data existing
+    B-->>H: Tampilkan form edit
+    
+    Note over H: Hima ubah anggaran:<br/>Dari Rp 8,000,000 → Rp 5,000,000<br/><br/>Adjust detail lainnya sesuai catatan
+    
+    H->>B: Edit field total_anggaran<br/>& detail lainnya
+    H->>B: Click "Update Usulan"
+    B->>KC: PUT /kegiatan/{id}<br/>+ updated data
+    
+    KC->>KC: Validate input
+    
+    alt Validation failed
+        KC-->>B: Error 422: Validation errors
+        B-->>H: Tampilkan error fields
+    else Validation success
+        KC->>KM: update(validated data)
+        activate KM
+        Note over KM: Update data usulan<br/>(total_anggaran, deskripsi, dll)<br/><br/>Status TETAP 'revisi'
+        KM->>DB: UPDATE kegiatans SET<br/>total_anggaran = 5000000,<br/>deskripsi_kegiatan = {...}<br/>WHERE id = ?
+        DB-->>KM: Update success
+        deactivate KM
+        
+        KC-->>B: Redirect to show
+        B-->>H: Success: "Usulan berhasil diupdate"
+    end
+    
+    Note over H: Setelah edit selesai,<br/>Hima perlu RE-SUBMIT ke Kaprodi
+    
+    H->>B: Click "Submit Ulang"
+    B->>KC: POST /kegiatan/{id}/submit
+    
+    Note over KC: Validasi re-submit
+    
+    KC->>KM: Cek status kegiatan
+    KM->>DB: SELECT status, current_approver_role<br/>FROM kegiatans WHERE id = ?
+    DB-->>KM: status = 'revisi',<br/>current_approver_role = 'kaprodi'
+    KM-->>KC: Valid untuk re-submit
+    
+    alt Status bukan 'revisi' atau 'draft'
+        KC-->>B: Error: "Usulan tidak dapat disubmit"
+        B-->>H: Tampilkan error
+    else Status 'revisi' (valid re-submit)
+        KC->>KM: Update status
+        activate KM
+        Note over KM: status = 'revisi' → 'dikirim'<br/>current_approver_role = 'kaprodi' (TETAP)<br/><br/>Kembali ke Kaprodi yang minta revisi
+        KM->>DB: UPDATE kegiatans SET<br/>status = 'dikirim'<br/>WHERE id = ?<br/><br/>(current_approver_role tidak berubah)
+        DB-->>KM: Update success
+        deactivate KM
+        
+        KC-->>B: Redirect to show
+        B-->>H: Success: "Usulan berhasil disubmit ulang.<br/>Menunggu persetujuan Kaprodi."
+    end
+    
+    Note over H,DB: Kaprodi Review Ulang Setelah Revisi
+    
+    Note over K: Kaprodi mendapat notifikasi:<br/>"Hima telah re-submit usulan<br/>yang Anda minta revisi"
+    
+    K->>B: Buka halaman usulan
+    B->>KC: GET /kegiatan?filter=pending-me
+    KC->>KM: where('current_approver_role', 'kaprodi')<br/>->where('status', 'dikirim')
+    KM->>DB: SELECT * FROM kegiatans<br/>WHERE current_approver_role = 'kaprodi'<br/>AND status = 'dikirim'
+    DB-->>KM: List kegiatans (termasuk yang re-submit)
+    KM-->>KC: Collection
+    KC-->>B: View with data
+    B-->>K: Tampilkan list (badge "Re-submit" jika ada)
+    
+    K->>B: Click detail usulan yang di-re-submit
+    B->>KC: GET /kegiatan/{id}
+    KC->>KM: find(id)->with('approvalHistories')
+    KM->>DB: SELECT * FROM kegiatans WHERE id = ?
+    DB-->>KM: Kegiatan data (updated)
+    
+    KC->>AH: Load histories
+    AH->>DB: SELECT * FROM approval_histories<br/>WHERE kegiatan_id = ?<br/>ORDER BY approved_at ASC
+    DB-->>AH: Histories:<br/>1. Pembina approve<br/>2. Kaprodi minta revisi<br/>(timeline lengkap)
+    AH-->>KC: Collection
+    
+    KM-->>KC: Kegiatan + histories
+    KC-->>B: View dengan approval timeline
+    B-->>K: Tampilkan detail + history revisi
+    
+    Note over K: Kaprodi cek perubahan:<br/>✅ Anggaran sudah adjust ke Rp 5jt<br/>✅ Detail sudah sesuai<br/><br/>Keputusan: APPROVE
+    
+    K->>B: Click "Setujui"
+    B->>KC: POST /kegiatan/{id}/approve
+    
+    Note over KC: Sama seperti approve biasa
+    
+    KC->>AH: Create approval record
+    AH->>DB: INSERT approval_histories<br/>(action: 'disetujui')
+    DB-->>AH: Success
+    
+    KC->>KM: Update current_approver_role = 'wadek_iii'
+    KM->>DB: UPDATE kegiatans
+    DB-->>KM: Success
+    
+    KC-->>B: Redirect
+    B-->>K: Success: "Usulan disetujui.<br/>Lanjut ke Wadek III."
+    
+    Note over H: Hima mendapat notifikasi:<br/>"Usulan Anda telah disetujui Kaprodi<br/>setelah revisi.<br/>Menunggu persetujuan Wadek III."
+    
+    Note over H,DB: Cycle Completed:<br/>Revisi → Edit → Re-submit → Approve ✅

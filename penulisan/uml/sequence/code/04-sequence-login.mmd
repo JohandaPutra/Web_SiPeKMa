@@ -1,0 +1,57 @@
+sequenceDiagram
+    title Sequence Diagram - Login
+    
+    actor U as User
+    participant V as View Halaman Login
+    participant C as LoginController
+    participant M as Model User
+
+    Note over U,M: Proses autentikasi user
+
+    U->>V: request GET /login
+    V->>C: GET /login (showLoginForm)
+    C->>C: Auth::check()
+    
+    alt sudah login
+        C-->>V: redirect()->route('dashboard')
+        V-->>U: tampilkan dashboard
+    else belum login
+        C-->>V: return view('auth.login')
+        V-->>U: tampilkan form login
+    end
+
+    Note over U: input email & password
+
+    U->>V: submit form
+    V->>C: POST /login (credentials, remember)
+    C->>C: validate(request)
+    
+    alt validation failed
+        C-->>V: redirect()->back()->withErrors()
+        V-->>U: tampilkan error validasi
+    else validation passed
+        C->>M: where('email', email)->first()
+        M-->>C: kembalikan User instance / null
+        
+        alt user tidak ditemukan
+            C-->>V: redirect()->back()->withErrors()
+            V-->>U: tampilkan error login
+        else user ditemukan
+            C->>C: Auth::attempt(credentials, remember)
+            C->>C: Hash::check(password, user->password)
+            
+            alt password tidak cocok
+                C-->>V: redirect()->back()->withErrors()
+                V-->>U: tampilkan error login
+            else password cocok
+                C->>M: user()->load('role')
+                M-->>C: kembalikan User dengan Role
+                C->>C: Auth::login(user)
+                C->>C: Session::regenerate()
+                C-->>V: redirect()->route('dashboard')->with('success')
+                V-->>U: tampilkan dashboard dengan session aktif
+            end
+        end
+    end
+
+    Note over U,M: Login berhasil - session aktif

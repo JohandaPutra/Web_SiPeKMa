@@ -27,7 +27,7 @@
 
 <div class="row">
     <div class="col-md-12">
-        <form action="{{ route('kegiatan.store') }}" method="POST">
+        <form action="{{ route('kegiatan.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <div class="card mb-4">
                 <div class="card-header">
@@ -115,6 +115,20 @@
                                    id="tanggal_akhir" name="tanggal_akhir"
                                    value="{{ old('tanggal_akhir') }}">
                             @error('tanggal_akhir')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label" for="file_sk">Surat Keputusan (SK) <span class="text-danger">*</span></label>
+                            <input type="file" 
+                                   class="form-control @error('file_sk') is-invalid @enderror" 
+                                   id="file_sk" 
+                                   name="file_sk" 
+                                   accept=".pdf"
+                                   required>
+                            <div class="form-text">Format: PDF | Max: 5MB | Wajib diisi</div>
+                            @error('file_sk')
                             <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>

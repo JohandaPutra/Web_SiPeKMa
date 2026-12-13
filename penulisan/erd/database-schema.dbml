@@ -1,0 +1,340 @@
+// SIPEKMA (Sistem Informasi Pengelolaan Usulan Kegiatan Mahasiswa)
+// Database Schema for dbdiagram.io
+// https://dbdiagram.io/d
+
+Project SIPEKMA {
+  database_type: 'MySQL'
+  Note: 'Sistem Informasi Pengelolaan Usulan Kegiatan Mahasiswa - Database Schema'
+}
+
+// ============================================
+// MASTER DATA TABLES
+// ============================================
+
+Table roles {
+  id bigint [pk, increment]
+  name varchar(50) [unique, not null, note: 'super_admin, admin, wadek_iii, kaprodi, pembina_hima, hima']
+  display_name varchar(100) [not null]
+  created_at timestamp
+  updated_at timestamp
+  
+  Note: '6 roles dalam sistem'
+}
+
+Table prodis {
+  id bigint [pk, increment]
+  kode varchar(10) [unique, not null, note: 'SI, TI, IF, MI, etc.']
+  nama_prodi varchar(255) [not null]
+  created_at timestamp
+  updated_at timestamp
+  
+  Note: 'Program Studi di Fakultas Ilmu Komputer'
+}
+
+Table jenis_kegiatans {
+  id bigint [pk, increment]
+  nama_jenis varchar(100) [unique, not null]
+  created_at timestamp
+  updated_at timestamp
+  
+  Note: 'Seminar, Workshop, Lomba, Webinar, dll.'
+}
+
+Table jenis_pendanaans {
+  id bigint [pk, increment]
+  nama_jenis varchar(100) [unique, not null]
+  created_at timestamp
+  updated_at timestamp
+  
+  Note: 'Dana Fakultas, Dana Prodi, Sponsor, Swadaya, dll.'
+}
+
+// ============================================
+// CORE TABLES
+// ============================================
+
+Table users {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  email varchar(255) [unique, not null]
+  password varchar(255) [not null]
+  role_id bigint [not null, ref: > roles.id]
+  prodi_id bigint [null, ref: > prodis.id, note: 'NULL for Super Admin']
+  email_verified_at timestamp [null]
+  remember_token varchar(100) [null]
+  created_at timestamp
+  updated_at timestamp
+  
+  indexes {
+    role_id [name: 'idx_users_role']
+    prodi_id [name: 'idx_users_prodi']
+    email [name: 'idx_users_email']
+  }
+  
+  Note: 'User accounts dengan role-based access'
+}
+
+Table kegiatans {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id, note: 'Hima yang membuat']
+  prodi_id bigint [not null, ref: > prodis.id]
+  nama_kegiatan varchar(255) [not null]
+  deskripsi_kegiatan text [not null]
+  jenis_kegiatan_id bigint [not null, ref: > jenis_kegiatans.id]
+  tempat_kegiatan varchar(255) [not null]
+  tanggal_mulai date [not null]
+  tanggal_akhir date [not null]
+  jenis_pendanaan_id bigint [not null, ref: > jenis_pendanaans.id]
+  total_anggaran decimal(15,2) [not null]
+  tahap "enum('usulan','proposal','pendanaan','laporan')" [not null, default: 'usulan']
+  status "enum('draft','dikirim','disetujui','revisi','ditolak')" [not null, default: 'draft']
+  current_approver_role "enum('pembina_hima','kaprodi','wadek_iii','completed')" [null]
+  created_at timestamp
+  updated_at timestamp
+  
+  indexes {
+    user_id [name: 'idx_kegiatans_user']
+    prodi_id [name: 'idx_kegiatans_prodi']
+    tahap [name: 'idx_kegiatans_tahap']
+    status [name: 'idx_kegiatans_status']
+    (tahap, status) [name: 'idx_kegiatans_tahap_status']
+    current_approver_role [name: 'idx_kegiatans_approver']
+    tanggal_mulai [name: 'idx_kegiatans_tanggal']
+  }
+  
+  Note: 'Entity utama - Kegiatan mahasiswa dengan 4 tahapan lifecycle'
+}
+
+Table approval_histories {
+  id bigint [pk, increment]
+  kegiatan_id bigint [not null, ref: > kegiatans.id, note: 'ON DELETE CASCADE']
+  approver_user_id bigint [not null, ref: > users.id]
+  approver_role "enum('pembina_hima','kaprodi','wadek_iii')" [not null]
+  action "enum('disetujui','revisi','ditolak')" [not null]
+  comment text [null]
+  tahap "enum('usulan','proposal','pendanaan','laporan')" [not null]
+  approved_at timestamp [not null]
+  created_at timestamp
+  updated_at timestamp
+  
+  indexes {
+    kegiatan_id [name: 'idx_approval_kegiatan']
+    approver_user_id [name: 'idx_approval_user']
+    (kegiatan_id, tahap) [name: 'idx_approval_kegiatan_tahap']
+    approved_at [name: 'idx_approval_date']
+  }
+  
+  Note: 'Audit trail untuk approval workflow - Immutable log'
+}
+
+Table kegiatan_files {
+  id bigint [pk, increment]
+  kegiatan_id bigint [not null, ref: > kegiatans.id, note: 'ON DELETE CASCADE']
+  tahap "enum('proposal','pendanaan','laporan')" [not null, note: 'Usulan tidak perlu file']
+  file_path varchar(500) [not null]
+  uploaded_at timestamp [not null]
+  created_at timestamp
+  updated_at timestamp
+  
+  indexes {
+    kegiatan_id [name: 'idx_files_kegiatan']
+    (kegiatan_id, tahap) [name: 'idx_files_kegiatan_tahap', unique]
+  }
+  
+  Note: 'Dokumen pendukung untuk setiap tahap (Proposal, RAB, LPJ)'
+}
+
+// ============================================
+// FRAMEWORK TABLES (Laravel)
+// ============================================
+
+Table password_reset_tokens {
+  email varchar(255) [pk]
+  token varchar(255) [not null]
+  created_at timestamp
+  
+  Note: 'Laravel password reset tokens'
+}
+
+Table sessions {
+  id varchar(255) [pk]
+  user_id bigint [null, ref: > users.id]
+  ip_address varchar(45) [null]
+  user_agent text [null]
+  payload longtext [not null]
+  last_activity int [not null]
+  
+  indexes {
+    user_id [name: 'idx_sessions_user']
+    last_activity [name: 'idx_sessions_activity']
+  }
+  
+  Note: 'Laravel session storage'
+}
+
+Table cache {
+  key varchar(255) [pk]
+  value mediumtext [not null]
+ expiration int [not null]
+  
+  Note: 'Laravel cache storage'
+}
+
+Table cache_locks {
+  key varchar(255) [pk]
+  owner varchar(255) [not null]
+  expiration int [not null]
+  
+  Note: 'Laravel cache locks'
+}
+
+Table migrations {
+  id int [pk, increment]
+  migration varchar(255) [not null]
+  batch int [not null]
+  
+  Note: 'Laravel migration tracker'
+}
+
+// ============================================
+// RELATIONSHIPS SUMMARY
+// ============================================
+
+// User Relationships
+// - User belongs to Role (many-to-one)
+// - User belongs to Prodi (many-to-one, nullable)
+// - User has many Kegiatans as creator (one-to-many)
+// - User has many ApprovalHistories as approver (one-to-many)
+
+// Kegiatan Relationships
+// - Kegiatan belongs to User (creator) (many-to-one)
+// - Kegiatan belongs to Prodi (many-to-one)
+// - Kegiatan belongs to JenisKegiatan (many-to-one)
+// - Kegiatan belongs to JenisPendanaan (many-to-one)
+// - Kegiatan has many ApprovalHistories (one-to-many)
+// - Kegiatan has many KegiatanFiles (one-to-many)
+
+// ApprovalHistory Relationships
+// - ApprovalHistory belongs to Kegiatan (many-to-one, cascade delete)
+// - ApprovalHistory belongs to User (approver) (many-to-one)
+
+// KegiatanFile Relationships
+// - KegiatanFile belongs to Kegiatan (many-to-one, cascade delete)
+
+// ============================================
+// NOTES & DOCUMENTATION
+// ============================================
+
+// ENUM Values Documentation:
+
+// roles.name:
+// - super_admin: Full access, bypass workflow
+// - admin: Full access dengan workflow normal
+// - wadek_iii: Approval level 3, akses multi-prodi
+// - kaprodi: Approval level 2, akses prodi sendiri
+// - pembina_hima: Approval level 1, akses prodi yang dibina
+// - hima: Creator, akses kegiatan sendiri
+
+// kegiatans.tahap:
+// - usulan: Tahap 1 - Data kegiatan
+// - proposal: Tahap 2 - File proposal lengkap
+// - pendanaan: Tahap 3 - RAB (Rencana Anggaran Biaya)
+// - laporan: Tahap 4 - LPJ (Laporan Pertanggungjawaban)
+
+// kegiatans.status:
+// - draft: Baru dibuat / tahap baru setelah approved
+// - dikirim: Submitted, menunggu approval
+// - disetujui: Final approval (hanya di tahap laporan)
+// - revisi: Approver minta perbaikan
+// - ditolak: Rejected, tidak bisa dilanjutkan
+
+// kegiatans.current_approver_role:
+// - pembina_hima: Menunggu Pembina approve
+// - kaprodi: Menunggu Kaprodi approve
+// - wadek_iii: Menunggu Wadek approve
+// - completed: Approval selesai, pindah tahap
+// - NULL: Belum di-submit / tahap baru
+
+// approval_histories.action:
+// - disetujui: Approved
+// - revisi: Request revision
+// - ditolak: Rejected (final)
+
+// kegiatan_files.tahap:
+// - proposal: File proposal (PDF/DOCX)
+// - pendanaan: File RAB (XLSX/PDF)
+// - laporan: File LPJ (PDF) + Dokumentasi (ZIP)
+// Note: Usulan tidak perlu file (data form sudah cukup)
+
+// ============================================
+// BUSINESS RULES
+// ============================================
+
+// 1. Approval Sequence:
+//    Pembina Hima → Kaprodi → Wadek III (sequential, tidak boleh skip)
+
+// 2. Status Transitions:
+//    draft → dikirim (submit)
+//    dikirim → revisi (approver request revision)
+//    dikirim → ditolak (approver reject)
+//    revisi → dikirim (re-submit)
+//    dikirim → draft (Wadek approve → pindah tahap)
+
+// 3. Tahap Transitions (only via Wadek approval):
+//    usulan → proposal → pendanaan → laporan
+//    laporan (approved) → status: disetujui (selesai)
+
+// 4. Edit Permissions:
+//    Hima can edit only when status = 'draft' OR 'revisi'
+
+// 5. Delete Permissions:
+//    Hima can delete only when status = 'draft'
+
+// 6. File Upload Requirements:
+//    - Tahap usulan: NO file required (data form only)
+//    - Tahap proposal: 1 file required (proposal)
+//    - Tahap pendanaan: 1 file required (RAB)
+//    - Tahap laporan: 2 files required (LPJ + dokumentasi)
+
+// 7. Cascade Deletes:
+//    - If Kegiatan deleted → ApprovalHistories deleted
+//    - If Kegiatan deleted → KegiatanFiles deleted
+
+// ============================================
+// INDEX STRATEGY
+// ============================================
+
+// Performance Optimization:
+// 1. Filter by tahap + status (most common query)
+// 2. Filter by current_approver_role (approval queue)
+// 3. Filter by prodi_id (role-based access)
+// 4. Filter by user_id (Hima's own kegiatans)
+// 5. Sort by tanggal_mulai (chronological order)
+// 6. Join approval_histories by kegiatan_id + tahap
+
+// ============================================
+// SAMPLE QUERIES
+// ============================================
+
+// Get kegiatans waiting for Kaprodi approval in specific prodi:
+// SELECT * FROM kegiatans
+// WHERE current_approver_role = 'kaprodi'
+//   AND prodi_id = ?
+//   AND status = 'dikirim'
+// ORDER BY created_at ASC;
+
+// Get approval history for a kegiatan:
+// SELECT ah.*, u.name as approver_name
+// FROM approval_histories ah
+// JOIN users u ON ah.approver_user_id = u.id
+// WHERE ah.kegiatan_id = ?
+// ORDER BY ah.approved_at ASC;
+
+// Get kegiatans by Hima with files:
+// SELECT k.*, 
+//        (SELECT file_path FROM kegiatan_files 
+//         WHERE kegiatan_id = k.id AND tahap = 'proposal' 
+//         ORDER BY uploaded_at DESC LIMIT 1) as proposal_file
+// FROM kegiatans k
+// WHERE k.user_id = ?
+// ORDER BY k.created_at DESC;

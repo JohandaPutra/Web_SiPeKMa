@@ -1,0 +1,81 @@
+sequenceDiagram
+    title Sequence Diagram - Validasi Kegiatan
+    
+    actor A as Approver (Pembina/Kaprodi/Wadek)
+    participant V as View Detail Kegiatan
+    participant C as KegiatanController
+    participant M as Model Kegiatan
+    participant MA as Model ApprovalHistory
+    
+    Note over A,MA: Approve kegiatan (3-level workflow)
+    
+    A->>V: request GET /kegiatan/{id}
+    V->>C: GET /kegiatan/{id} (show method)
+    C->>C: Auth::user()
+    C->>M: find(id)->load(['user', 'prodi', 'jenisKegiatan', 'approvalHistories'])
+    M-->>C: kembalikan Kegiatan dengan eager loading
+    C-->>V: return view('kegiatan.show', compact('kegiatan'))
+    V-->>A: tampilkan detail kegiatan
+    
+    Note over A: review kegiatan dan klik "Setujui"
+    
+    A->>V: submit approve
+    V->>C: POST /kegiatan/{id}/approve
+    C->>C: Auth::user()
+    C->>C: userRole = user->role->name
+    C->>C: isSuperAdminOrAdmin = user->isSuperAdmin() || user->isRegularAdmin()
+    C->>M: find(id)
+    M-->>C: kembalikan instance
+    C->>C: kegiatan->current_approver_role !== userRole
+    
+    alt bukan approver yang tepat (non-admin)
+        C-->>V: redirect()->back()->withErrors()
+        V-->>A: tampilkan error wewenang
+    else approver sesuai atau admin
+        C->>C: check prodi access
+        
+        alt beda prodi (non-wadek & non-admin)
+            C-->>V: redirect()->back()->withErrors()
+            V-->>A: tampilkan error akses prodi
+        else akses prodi valid
+            C->>C: effectiveRole = userRole
+            
+            alt super admin
+                C->>C: effectiveRole = 'wadek_iii'
+            else regular admin
+                C->>C: effectiveRole = kegiatan->current_approver_role ?? 'pembina_hima'
+            end
+            
+            C->>MA: ApprovalHistory::create(approval_data)
+            Note over MA: INSERT approval_histories:<br/>approver_role=effectiveRole,<br/>action='disetujui', approved_at=now()
+            MA-->>C: kembalikan ApprovalHistory instance
+            
+            C->>C: nextApprover = match(effectiveRole)
+            Note over C: pembina_hima→kaprodi→wadek_iii→completed
+            
+            alt nextApprover completed
+                C->>C: currentTahap = kegiatan->tahap
+                C->>C: nextTahap = match(currentTahap)
+                Note over C: usulan→proposal→pendanaan→laporan
+                
+                alt tahap laporan selesai
+                    C->>M: update(tahap, status='disetujui', current_approver_role='completed')
+                    M-->>C: konfirmasi updated
+                    C-->>V: redirect()->with('success')
+                    V-->>A: tampilkan success: kegiatan selesai
+                else pindah ke tahap berikutnya
+                    C->>M: update(tahap=nextTahap, status='draft', current_approver_role=null)
+                    M-->>C: konfirmasi updated
+                    C-->>V: redirect()->with('success')
+                    V-->>A: tampilkan success: pindah tahap
+                end
+            else nextApprover belum completed
+                C->>M: update(current_approver_role=nextApprover)
+                M-->>C: konfirmasi updated
+                C-->>V: redirect()->with('success')
+                V-->>A: tampilkan success: menunggu approver berikutnya
+            end
+        end
+    end
+    
+    Note over A,MA: Approval history tercatat, status updated

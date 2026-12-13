@@ -1,0 +1,145 @@
+%%{init: {'theme':'base', 'themeVariables': {'primaryColor':'#e3f2fd','primaryTextColor':'#01579b','primaryBorderColor':'#0277bd','lineColor':'#0288d1','secondaryColor':'#fff3e0','tertiaryColor':'#f5f5f5'}}}%%
+classDiagram
+    direction TB
+    
+    %% ========================================
+    %% ENTITIES (TABLES)
+    %% ========================================
+    
+    class User {
+        bigint id PK
+        string name
+        string username UNIQUE
+        string email UNIQUE
+        string password
+        bigint role_id FK
+        bigint prodi_id FK
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    class Role {
+        bigint id PK
+        string name UNIQUE
+        string display_name
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    class Prodi {
+        bigint id PK
+        string kode UNIQUE
+        string nama_prodi
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    class Kegiatan {
+        bigint id PK
+        bigint user_id FK
+        bigint prodi_id FK
+        string nama_kegiatan
+        text deskripsi_kegiatan
+        bigint jenis_kegiatan_id FK
+        string tempat_kegiatan
+        date tanggal_mulai
+        date tanggal_akhir
+        bigint jenis_pendanaan_id FK
+        decimal total_anggaran
+        enum tahap
+        enum status
+        enum current_approver_role
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    class ApprovalHistory {
+        bigint id PK
+        bigint kegiatan_id FK
+        bigint approver_user_id FK
+        enum approver_role
+        enum action
+        text comment
+        enum tahap
+        timestamp approved_at
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    class KegiatanFile {
+        bigint id PK
+        bigint kegiatan_id FK
+        enum tahap
+        string file_name
+        string file_path
+        bigint file_size
+        string file_type
+        bigint uploaded_by FK
+        timestamp uploaded_at
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    class JenisKegiatan {
+        bigint id PK
+        string nama_jenis UNIQUE
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    class JenisPendanaan {
+        bigint id PK
+        string nama_jenis UNIQUE
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    %% ========================================
+    %% RELATIONSHIPS
+    %% ========================================
+    
+    %% User Relationships
+    User "1" --> "1" Role : belongs to
+    User "1" --> "1" Prodi : belongs to
+    User "1" --> "0..*" Kegiatan : creates
+    User "1" --> "0..*" ApprovalHistory : approves
+    User "1" --> "0..*" KegiatanFile : uploads
+    
+    %% Role Relationships
+    Role "1" --> "0..*" User : has users
+    
+    %% Prodi Relationships
+    Prodi "1" --> "0..*" User : has users
+    Prodi "1" --> "0..*" Kegiatan : has kegiatans
+    
+    %% Kegiatan Relationships
+    Kegiatan "1" --> "1" User : created by
+    Kegiatan "1" --> "1" Prodi : in
+    Kegiatan "1" --> "1" JenisKegiatan : has type
+    Kegiatan "1" --> "1" JenisPendanaan : funded by
+    Kegiatan "1" --> "0..*" ApprovalHistory : has history
+    Kegiatan "1" --> "0..*" KegiatanFile : has files
+    
+    %% ApprovalHistory Relationships
+    ApprovalHistory "0..*" --> "1" Kegiatan : tracks
+    ApprovalHistory "0..*" --> "1" User : approved by
+    
+    %% KegiatanFile Relationships
+    KegiatanFile "0..*" --> "1" Kegiatan : attached to
+    KegiatanFile "0..*" --> "1" User : uploaded by
+    
+    %% JenisKegiatan Relationships
+    JenisKegiatan "1" --> "0..*" Kegiatan : categorizes
+    
+    %% JenisPendanaan Relationships
+    JenisPendanaan "1" --> "0..*" Kegiatan : funds
+    
+    %% ========================================
+    %% NOTES
+    %% ========================================
+    
+    note for Kegiatan "CORE ENTITY\n4 Tahap Lifecycle:\nUsulan → Proposal → Pendanaan → Laporan\n\n3 Level Approval:\nPembina → Kaprodi → Wadek III"
+    
+    note for ApprovalHistory "AUDIT TRAIL\nImmutable log\nTracks approval workflow"
+    
+    note for User "RBAC Actor\n7 Roles:\nhima, pembina_hima, kaprodi,\nwadek_iii, admin, super_admin, guest"

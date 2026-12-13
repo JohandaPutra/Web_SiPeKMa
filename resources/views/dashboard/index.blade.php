@@ -163,7 +163,7 @@
                     <h6 class="fw-bold text-white mb-2 fs-6 fs-md-5">Pendanaan Kegiatan</h6>
                     <p class="text-white opacity-85 small mb-2 mb-md-3 d-none d-md-block">Kelola anggaran dan dana kegiatan</p>
                     
-                    <a href="{{ route('kegiatan.pendanaan.index') }}" class="stretched-link"></a>
+                    <a href="{{ route('kegiatan.proposal.index') }}" class="stretched-link"></a>
                 </div>
             </div>
         </div>

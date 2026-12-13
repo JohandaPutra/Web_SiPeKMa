@@ -1,0 +1,75 @@
+sequenceDiagram
+    title Sequence Diagram - Master Data CRUD User (Ultra-Minimal)
+    
+    actor A as Admin
+    participant V as View Form
+    participant C as UsersController
+    participant M as Model User
+    
+    Note over A,M: === CREATE ===
+    
+    A->>V: request GET /users/create
+    V->>C: GET /users/create
+    C->>M: Role::all(), Prodi::all()
+    M-->>C: kembalikan collections
+    C-->>V: return view('users.create')
+    V-->>A: tampilkan form
+    
+    A->>V: submit form
+    V->>C: POST /users
+    C->>C: validate(request)
+    
+    alt validation failed
+        C-->>V: redirect()->withErrors()
+        V-->>A: tampilkan error
+    else validation passed
+        C->>C: Hash::make(password)
+        C->>M: User::create(data)
+        M-->>C: kembalikan instance
+        C-->>V: redirect()->with('success')
+        V-->>A: redirect ke index
+    end
+    
+    Note over A,M: === UPDATE ===
+    
+    A->>V: request GET /users/{id}/edit
+    V->>C: GET /users/{id}/edit
+    C->>M: find(id), Role::all(), Prodi::all()
+    M-->>C: kembalikan data
+    C-->>V: return view('users.edit')
+    V-->>A: tampilkan form edit
+    
+    A->>V: submit update
+    V->>C: PUT /users/{id}
+    C->>C: validate(request)
+    
+    alt validation failed
+        C-->>V: redirect()->withErrors()
+        V-->>A: tampilkan error
+    else validation passed
+        alt password diisi
+            C->>C: Hash::make(new_password)
+        end
+        
+        C->>M: user->update(data)
+        M-->>C: konfirmasi updated
+        C-->>V: redirect()->with('success')
+        V-->>A: redirect ke index
+    end
+    
+    Note over A,M: === DELETE ===
+    
+    A->>V: klik hapus
+    V->>C: DELETE /users/{id}
+    C->>M: find(id)
+    M-->>C: kembalikan instance
+    
+    alt hapus diri sendiri
+        C-->>V: redirect()->withErrors()
+        V-->>A: error: tidak bisa hapus akun sendiri
+    else user lain
+        C->>M: user->delete()
+        M-->>C: konfirmasi deleted
+        C-->>V: redirect()->with('success')
+        V-->>A: redirect dengan success
+    end

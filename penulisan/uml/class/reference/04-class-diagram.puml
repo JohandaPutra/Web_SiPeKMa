@@ -1,0 +1,153 @@
+@startuml Class Diagram - SIPEKMA
+
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam classFontSize 11
+
+' Main Entities
+class User {
+  - id : bigint <<PK>>
+  - name : string
+  - username : string <<unique>>
+  - email : string <<unique>>
+  - password : string
+  - role_id : bigint <<FK>>
+  - prodi_id : bigint <<FK>>
+  - created_at : timestamp
+  - updated_at : timestamp
+  __
+  + hasRole(roleName : string) : bool
+  + isHima() : bool
+  + isPembina() : bool
+  + isKaprodi() : bool
+  + isWadek() : bool
+  + isSuperAdmin() : bool
+  + isRegularAdmin() : bool
+}
+
+class Role {
+  - id : bigint <<PK>>
+  - name : string <<unique>>
+  - display_name : string
+  - created_at : timestamp
+  - updated_at : timestamp
+}
+
+class Prodi {
+  - id : bigint <<PK>>
+  - kode : string <<unique>>
+  - nama_prodi : string
+  - created_at : timestamp
+  - updated_at : timestamp
+}
+
+class Kegiatan {
+  - id : bigint <<PK>>
+  - user_id : bigint <<FK>>
+  - prodi_id : bigint <<FK>>
+  - nama_kegiatan : string
+  - deskripsi_kegiatan : text
+  - jenis_kegiatan_id : bigint <<FK>>
+  - tempat_kegiatan : string
+  - tanggal_mulai : date
+  - tanggal_akhir : date
+  - jenis_pendanaan_id : bigint <<FK>>
+  - total_anggaran : decimal(15,2)
+  - tahap : enum(usulan, proposal, pendanaan, laporan)
+  - status : enum(draft, dikirim, disetujui, revisi, ditolak)
+  - current_approver_role : enum(pembina_hima, kaprodi, wadek_iii, completed)
+  - created_at : timestamp
+  - updated_at : timestamp
+  __
+  + getStatusBadge() : string
+  + getTahapBadge() : string
+  + getFileByTahap(tahap : string) : KegiatanFile
+}
+
+class ApprovalHistory {
+  - id : bigint <<PK>>
+  - kegiatan_id : bigint <<FK>>
+  - approver_user_id : bigint <<FK>>
+  - approver_role : enum(pembina_hima, kaprodi, wadek_iii)
+  - action : enum(disetujui, revisi, ditolak)
+  - comment : text
+  - tahap : enum(usulan, proposal, pendanaan, laporan)
+  - approved_at : timestamp
+  - created_at : timestamp
+  - updated_at : timestamp
+  __
+  + getActionLabel() : string
+}
+
+class KegiatanFile {
+  - id : bigint <<PK>>
+  - kegiatan_id : bigint <<FK>>
+  - tahap : enum(proposal, pendanaan, laporan)
+  - file_name : string
+  - file_path : string
+  - file_size : bigint
+  - file_type : string
+  - uploaded_by : bigint <<FK>>
+  - uploaded_at : timestamp
+  - created_at : timestamp
+  - updated_at : timestamp
+  __
+  + getFileSizeFormatted() : string
+}
+
+class JenisKegiatan {
+  - id : bigint <<PK>>
+  - nama_jenis : string <<unique>>
+  - created_at : timestamp
+  - updated_at : timestamp
+}
+
+class JenisPendanaan {
+  - id : bigint <<PK>>
+  - nama_jenis : string <<unique>>
+  - created_at : timestamp
+  - updated_at : timestamp
+}
+
+' Relationships
+User "many" --> "1" Role : belongs to
+User "many" --> "1" Prodi : belongs to
+User "1" -- "many" Kegiatan : creates >
+User "1" -- "many" ApprovalHistory : approves >
+User "1" -- "many" KegiatanFile : uploads >
+
+Kegiatan "many" --> "1" User : created by
+Kegiatan "many" --> "1" Prodi : in
+Kegiatan "many" --> "1" JenisKegiatan : has type
+Kegiatan "many" --> "1" JenisPendanaan : funded by
+Kegiatan "1" -- "many" ApprovalHistory : has history >
+Kegiatan "1" -- "many" KegiatanFile : has files >
+
+ApprovalHistory "many" --> "1" Kegiatan : tracks
+ApprovalHistory "many" --> "1" User : approved by
+
+KegiatanFile "many" --> "1" Kegiatan : attached to
+KegiatanFile "many" --> "1" User : uploaded by
+
+' Notes
+note right of Kegiatan
+  **Core Entity**
+  - Tracks 4-stage lifecycle
+  - Approval workflow controlled
+  - Status machine driven
+end note
+
+note bottom of ApprovalHistory
+  **Audit Trail**
+  - Immutable history
+  - Tracks who, when, what
+  - Essential for transparency
+end note
+
+note right of User
+  **Polymorphic Role-Based**
+  - 1 user = 1 role
+  - Helper methods for role check
+end note
+
+@enduml

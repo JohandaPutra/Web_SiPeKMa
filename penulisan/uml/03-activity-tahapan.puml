@@ -1,0 +1,211 @@
+@startuml Activity Diagram - Siklus 4 Tahapan SIPEKMA
+!theme plain
+skinparam activityBackgroundColor #FFF3E0
+skinparam activityBorderColor #E65100
+skinparam activityDiamondBackgroundColor #F3E5F5
+skinparam activityDiamondBorderColor #4A148C
+
+title Siklus 4 Tahapan Kegiatan SIPEKMA
+
+|#E8F5E9|TAHAP 1: USULAN|
+start
+:Hima Buat Usulan Baru;
+note right
+  Tahap: USULAN
+  Status: DRAFT
+end note
+
+:Hima Isi Data Usulan:
+- Nama Kegiatan
+- Deskripsi
+- Tanggal Mulai & Akhir
+- Tempat Kegiatan
+- Jenis Kegiatan
+- Jenis Pendanaan
+- Total Anggaran;
+
+:Hima Click "Submit";
+note right
+  Status: DRAFT → DIKIRIM
+  Current Approver: PEMBINA_HIMA
+end note
+
+:Approval Workflow (3 Level):
+**Pembina Hima** → **Kaprodi** → **Wadek III**;
+note right
+  Detail approval workflow:
+  Lihat Activity Diagram
+  "Workflow Approval"
+end note
+
+if (Hasil Approval?) then (✅ Disetujui)
+  note right
+    Wadek III Approve:
+    - Current Approver: COMPLETED
+    - Pindah Tahap
+  end note
+  
+elseif (Hasil Approval?) then (⚠️ Revisi)
+  :Hima Edit Usulan;
+  :Hima Re-submit;
+  detach
+  
+else (❌ Ditolak)
+  :Status: DITOLAK;
+  stop
+endif
+
+|#E3F2FD|TRANSISI|
+:Pindah ke Tahap PROPOSAL;
+note right
+  Tahap: PROPOSAL
+  Status: DRAFT
+  Current Approver: NULL
+end note
+
+|#FFF9C4|TAHAP 2: PROPOSAL|
+
+:Hima Upload File Proposal;
+note right
+  File Type: PDF, DOCX
+  Max Size: 10MB
+  Required: YES
+end note
+
+:Hima Click "Submit Proposal";
+note right
+  Status: DRAFT → DIKIRIM
+  Current Approver: PEMBINA_HIMA
+end note
+
+:Approval Workflow (3 Level):
+**Pembina Hima** → **Kaprodi** → **Wadek III**;
+
+if (Hasil Approval?) then (✅ Disetujui)
+  note right
+    Wadek III Approve:
+    - Pindah Tahap
+  end note
+  
+elseif (Hasil Approval?) then (⚠️ Revisi)
+  :Hima Edit/Replace File Proposal;
+  :Hima Re-submit;
+  detach
+  
+else (❌ Ditolak)
+  :Status: DITOLAK;
+  stop
+endif
+
+|#E3F2FD|TRANSISI|
+:Pindah ke Tahap PENDANAAN;
+note right
+  Tahap: PENDANAAN
+  Status: DRAFT
+  Current Approver: NULL
+end note
+
+|#FFECB3|TAHAP 3: PENDANAAN (RAB)|
+
+:Hima Upload RAB
+(Rencana Anggaran Biaya);
+note right
+  File Type: XLSX, PDF
+  Max Size: 10MB
+  Required: YES
+  
+  RAB berisi:
+  - Detail item pengeluaran
+  - Estimasi biaya
+  - Total anggaran
+end note
+
+:Hima Click "Submit RAB";
+note right
+  Status: DRAFT → DIKIRIM
+  Current Approver: PEMBINA_HIMA
+end note
+
+:Approval Workflow (3 Level):
+**Pembina Hima** → **Kaprodi** → **Wadek III**;
+
+if (Hasil Approval?) then (✅ Disetujui)
+  note right
+    Wadek III Approve:
+    - Pindah Tahap
+    - RAB disetujui, dana siap dicairkan
+  end note
+  
+elseif (Hasil Approval?) then (⚠️ Revisi)
+  :Hima Edit/Replace RAB;
+  :Hima Re-submit;
+  detach
+  
+else (❌ Ditolak)
+  :Status: DITOLAK;
+  stop
+endif
+
+|#E3F2FD|TRANSISI|
+:Pindah ke Tahap LAPORAN;
+note right
+  Tahap: LAPORAN
+  Status: DRAFT
+  Current Approver: NULL
+end note
+
+|#C8E6C9|TAHAP 4: LAPORAN (LPJ)|
+
+:Kegiatan Dilaksanakan
+(Event Execution);
+note right
+  Hima melaksanakan kegiatan
+  sesuai dengan proposal
+  yang sudah disetujui
+end note
+
+:Hima Upload LPJ & Dokumentasi;
+note right
+  File Type: PDF (LPJ), ZIP (Dokumentasi)
+  Max Size: 10MB
+  Required: YES
+  
+  LPJ berisi:
+  - Laporan pelaksanaan
+  - Realisasi anggaran
+  - Dokumentasi foto/video
+  - Evaluasi kegiatan
+end note
+
+:Hima Click "Submit Laporan";
+note right
+  Status: DRAFT → DIKIRIM
+  Current Approver: PEMBINA_HIMA
+end note
+
+:Approval Workflow (3 Level):
+**Pembina Hima** → **Kaprodi** → **Wadek III**;
+
+if (Hasil Approval?) then (✅ Disetujui)
+  note right
+    Wadek III Approve:
+    - Current Approver: COMPLETED
+    - Status: DISETUJUI (Final)
+    - Kegiatan selesai!
+  end note
+  
+  :Status: DISETUJUI;
+  :Kegiatan Selesai!;
+  stop
+  
+elseif (Hasil Approval?) then (⚠️ Revisi)
+  :Hima Edit/Replace Laporan;
+  :Hima Re-submit;
+  detach
+  
+else (❌ Ditolak)
+  :Status: DITOLAK;
+  stop
+endif
+
+@enduml

@@ -1,0 +1,157 @@
+@startuml Activity Diagram - Workflow Approval SIPEKMA
+!theme plain
+skinparam activityDiamondBackgroundColor #F3E5F5
+skinparam activityBackgroundColor #FFF3E0
+skinparam activityBorderColor #E65100
+skinparam activityDiamondBorderColor #4A148C
+
+|Hima|
+start
+:Buat Usulan Kegiatan;
+:Isi Form Usulan
+(Nama, Deskripsi, Tanggal, dll);
+:Simpan Draft;
+note right
+  Status: DRAFT
+  Current Approver: NULL
+end note
+
+repeat :Edit Usulan (jika perlu);
+backward :Lengkapi Data;
+repeat while (Data Lengkap & Valid?) is (Tidak)
+
+:Click "Submit untuk Persetujuan";
+note right
+  Status: DRAFT → DIKIRIM
+  Current Approver: PEMBINA_HIMA
+end note
+
+|Pembina Hima|
+:Review Usulan Kegiatan;
+:Cek Detail & Kelayakan;
+
+if (Keputusan Pembina?) then (Approve ✅)
+  :Pembina Click "Setujui";
+  :Catat Approval History;
+  note right
+    Current Approver: KAPRODI
+  end note
+  
+elseif (Keputusan Pembina?) then (Revisi ⚠️)
+  :Pembina Click "Minta Revisi";
+  :Isi Alasan Revisi (Wajib);
+  note right
+    Status: REVISI
+    Current Approver: PEMBINA_HIMA (tetap)
+  end note
+  
+  |Hima|
+  :Terima Notifikasi Revisi;
+  :Edit Usulan Sesuai Catatan;
+  :Click "Submit Ulang";
+  note right
+    Status: REVISI → DIKIRIM
+  end note
+  
+  |Pembina Hima|
+  detach
+  
+else (Tolak ❌)
+  :Pembina Click "Tolak";
+  :Isi Alasan Penolakan (Wajib);
+  note right
+    Status: DITOLAK (Final)
+  end note
+  stop
+endif
+
+|Kaprodi|
+:Review Usulan Kegiatan;
+:Cek Detail & Alignment dengan Prodi;
+
+if (Keputusan Kaprodi?) then (Approve ✅)
+  :Kaprodi Click "Setujui";
+  :Catat Approval History;
+  note right
+    Current Approver: WADEK_III
+  end note
+  
+elseif (Keputusan Kaprodi?) then (Revisi ⚠️)
+  :Kaprodi Click "Minta Revisi";
+  :Isi Alasan Revisi (Wajib);
+  note right
+    Status: REVISI
+    Current Approver: KAPRODI (tetap)
+  end note
+  
+  |Hima|
+  :Terima Notifikasi Revisi;
+  :Edit Usulan Sesuai Catatan;
+  :Click "Submit Ulang";
+  note right
+    Status: REVISI → DIKIRIM
+  end note
+  
+  |Kaprodi|
+  detach
+  
+else (Tolak ❌)
+  :Kaprodi Click "Tolak";
+  :Isi Alasan Penolakan (Wajib);
+  note right
+    Status: DITOLAK (Final)
+  end note
+  stop
+endif
+
+|Wadek III|
+:Review Usulan Kegiatan;
+:Cek Detail & Alignment dengan Fakultas;
+
+if (Keputusan Wadek III?) then (Approve ✅)
+  :Wadek III Click "Setujui";
+  :Catat Approval History;
+  note right
+    Current Approver: COMPLETED
+  end note
+  
+  :Pindah ke Tahap Berikutnya;
+  note right
+    Usulan → Proposal
+    Status: DRAFT (untuk tahap baru)
+  end note
+  
+  |Hima|
+  :Terima Notifikasi Approval;
+  :Upload Dokumen Proposal;
+  stop
+  
+elseif (Keputusan Wadek III?) then (Revisi ⚠️)
+  :Wadek III Click "Minta Revisi";
+  :Isi Alasan Revisi (Wajib);
+  note right
+    Status: REVISI
+    Current Approver: WADEK_III (tetap)
+  end note
+  
+  |Hima|
+  :Terima Notifikasi Revisi;
+  :Edit Usulan Sesuai Catatan;
+  :Click "Submit Ulang";
+  note right
+    Status: REVISI → DIKIRIM
+  end note
+  
+  |Wadek III|
+  detach
+  
+else (Tolak ❌)
+  :Wadek III Click "Tolak";
+  :Isi Alasan Penolakan (Wajib);
+  note right
+    Status: DITOLAK (Final)
+  end note
+  stop
+endif
+
+@enduml

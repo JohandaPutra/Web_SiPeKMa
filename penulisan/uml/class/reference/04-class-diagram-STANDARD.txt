@@ -1,0 +1,347 @@
+# CLASS DIAGRAM SIPEKMA - Standard UML Format
+# Format untuk Draw.io / Lucid AI
+# Generated: May 19, 2026
+
+===============================================
+CLASS: User
+===============================================
+ATTRIBUTES (Private):
+- id: bigint {PK}
+- name: varchar(255)
+- username: varchar(255) {unique}
+- email: varchar(255) {unique}
+- password: varchar(255)
+- role_id: bigint {FK → roles.id}
+- prodi_id: bigint {FK → prodis.id}
+- created_at: datetime
+- updated_at: datetime
+
+METHODS (Public):
++ login(email: varchar, password: varchar): boolean
++ logout(): void
++ hasRole(roleName: varchar): boolean
++ isHima(): boolean
++ isPembina(): boolean
++ isKaprodi(): boolean
++ isWadek(): boolean
++ isSuperAdmin(): boolean
++ isRegularAdmin(): boolean
+
+===============================================
+CLASS: Role
+===============================================
+ATTRIBUTES (Private):
+- id: bigint {PK}
+- name: varchar(100) {unique}
+- display_name: varchar(255)
+- created_at: datetime
+- updated_at: datetime
+
+METHODS (Public):
++ assignToUser(userId: bigint): boolean
++ getUserCount(): integer
++ hasPermission(permission: varchar): boolean
+
+===============================================
+CLASS: Prodi
+===============================================
+ATTRIBUTES (Private):
+- id: bigint {PK}
+- kode: varchar(50) {unique}
+- nama_prodi: varchar(255)
+- created_at: datetime
+- updated_at: datetime
+
+METHODS (Public):
++ getUserList(): collection
++ getKegiatanList(): collection
++ getTotalKegiatan(): integer
+
+===============================================
+CLASS: Kegiatan
+===============================================
+ATTRIBUTES (Private):
+- id: bigint {PK}
+- user_id: bigint {FK → users.id}
+- prodi_id: bigint {FK → prodis.id}
+- nama_kegiatan: varchar(255)
+- deskripsi_kegiatan: text
+- jenis_kegiatan_id: bigint {FK → jenis_kegiatans.id}
+- tempat_kegiatan: varchar(255)
+- tanggal_mulai: date
+- tanggal_akhir: date
+- jenis_pendanaan_id: bigint {FK → jenis_pendanaans.id}
+- total_anggaran: decimal(15,2)
+- tahap: enum(usulan, proposal, pendanaan, laporan)
+- status: enum(draft, dikirim, disetujui, revisi, ditolak)
+- current_approver_role: enum(pembina_hima, kaprodi, wadek_iii, completed)
+- created_at: datetime
+- updated_at: datetime
+
+METHODS (Public):
++ submit(): boolean
++ approve(approverUserId: bigint): boolean
++ reject(approverUserId: bigint, reason: text): boolean
++ requestRevision(approverUserId: bigint, comment: text): boolean
++ getStatusBadge(): varchar
++ getTahapBadge(): varchar
++ canBeApproved(): boolean
++ getFileByTahap(tahap: varchar): object
++ isComplete(): boolean
+
+===============================================
+CLASS: ApprovalHistory
+===============================================
+ATTRIBUTES (Private):
+- id: bigint {PK}
+- kegiatan_id: bigint {FK → kegiatans.id}
+- approver_user_id: bigint {FK → users.id}
+- approver_role: enum(pembina_hima, kaprodi, wadek_iii)
+- action: enum(disetujui, revisi, ditolak)
+- comment: text
+- tahap: enum(usulan, proposal, pendanaan, laporan)
+- approved_at: datetime
+- created_at: datetime
+- updated_at: datetime
+
+METHODS (Public):
++ record(kegiatanId: bigint, approverId: bigint, action: varchar): boolean
++ getActionLabel(): varchar
++ getActionBadge(): varchar
++ getTimeline(): collection
+
+===============================================
+CLASS: KegiatanFile
+===============================================
+ATTRIBUTES (Private):
+- id: bigint {PK}
+- kegiatan_id: bigint {FK → kegiatans.id}
+- tahap: enum(proposal, pendanaan, laporan)
+- file_name: varchar(255)
+- file_path: varchar(500)
+- file_size: bigint
+- file_type: varchar(100)
+- uploaded_by: bigint {FK → users.id}
+- uploaded_at: datetime
+- created_at: datetime
+- updated_at: datetime
+
+METHODS (Public):
++ upload(filePath: varchar, uploaderId: bigint): boolean
++ delete(): boolean
++ download(): file
++ getFileSizeFormatted(): varchar
++ validateFileType(): boolean
+
+===============================================
+CLASS: JenisKegiatan
+===============================================
+ATTRIBUTES (Private):
+- id: bigint {PK}
+- nama_jenis: varchar(255) {unique}
+- created_at: datetime
+- updated_at: datetime
+
+METHODS (Public):
++ create(namaJenis: varchar): boolean
++ update(namaJenis: varchar): boolean
++ delete(): boolean
++ getKegiatanCount(): integer
+
+===============================================
+CLASS: JenisPendanaan
+===============================================
+ATTRIBUTES (Private):
+- id: bigint {PK}
+- nama_jenis: varchar(255) {unique}
+- created_at: datetime
+- updated_at: datetime
+
+METHODS (Public):
++ create(namaJenis: varchar): boolean
++ update(namaJenis: varchar): boolean
++ delete(): boolean
++ getKegiatanCount(): integer
+
+===============================================
+RELATIONSHIPS (20 connections)
+===============================================
+
+1. User ──────────────────> Role
+   Multiplicity: 1 ─────── 1
+   Label: belongs to
+   Direction: User to Role
+
+2. User ──────────────────> Prodi
+   Multiplicity: 1 ─────── 1
+   Label: belongs to
+   Direction: User to Prodi
+
+3. User ──────────────────> Kegiatan
+   Multiplicity: 1 ─────── 0..*
+   Label: creates
+   Direction: User to Kegiatan
+
+4. User ──────────────────> ApprovalHistory
+   Multiplicity: 1 ─────── 0..*
+   Label: approves
+   Direction: User to ApprovalHistory
+
+5. User ──────────────────> KegiatanFile
+   Multiplicity: 1 ─────── 0..*
+   Label: uploads
+   Direction: User to KegiatanFile
+
+6. Role ──────────────────> User
+   Multiplicity: 1 ─────── 0..*
+   Label: has
+   Direction: Role to User
+
+7. Prodi ─────────────────> User
+   Multiplicity: 1 ─────── 0..*
+   Label: has
+   Direction: Prodi to User
+
+8. Prodi ─────────────────> Kegiatan
+   Multiplicity: 1 ─────── 0..*
+   Label: owns
+   Direction: Prodi to Kegiatan
+
+9. Kegiatan ──────────────> User
+   Multiplicity: 0..* ───── 1
+   Label: created by
+   Direction: Kegiatan to User
+
+10. Kegiatan ─────────────> Prodi
+    Multiplicity: 0..* ───── 1
+    Label: belongs to
+    Direction: Kegiatan to Prodi
+
+11. Kegiatan ─────────────> JenisKegiatan
+    Multiplicity: 0..* ───── 1
+    Label: categorized by
+    Direction: Kegiatan to JenisKegiatan
+
+12. Kegiatan ─────────────> JenisPendanaan
+    Multiplicity: 0..* ───── 1
+    Label: funded by
+    Direction: Kegiatan to JenisPendanaan
+
+13. Kegiatan ─────────────> ApprovalHistory
+    Multiplicity: 1 ─────── 0..*
+    Label: has
+    Direction: Kegiatan to ApprovalHistory
+
+14. Kegiatan ─────────────> KegiatanFile
+    Multiplicity: 1 ─────── 0..*
+    Label: attaches
+    Direction: Kegiatan to KegiatanFile
+
+15. ApprovalHistory ──────> Kegiatan
+    Multiplicity: 0..* ───── 1
+    Label: tracks
+    Direction: ApprovalHistory to Kegiatan
+
+16. ApprovalHistory ──────> User
+    Multiplicity: 0..* ───── 1
+    Label: approved by
+    Direction: ApprovalHistory to User
+
+17. KegiatanFile ─────────> Kegiatan
+    Multiplicity: 0..* ───── 1
+    Label: attached to
+    Direction: KegiatanFile to Kegiatan
+
+18. KegiatanFile ─────────> User
+    Multiplicity: 0..* ───── 1
+    Label: uploaded by
+    Direction: KegiatanFile to User
+
+19. JenisKegiatan ────────> Kegiatan
+    Multiplicity: 1 ─────── 0..*
+    Label: categorizes
+    Direction: JenisKegiatan to Kegiatan
+
+20. JenisPendanaan ───────> Kegiatan
+    Multiplicity: 1 ─────── 0..*
+    Label: funds
+    Direction: JenisPendanaan to Kegiatan
+
+===============================================
+NOTES
+===============================================
+
+User:
+- RBAC Actor
+- 7 Roles: hima, pembina_hima, kaprodi, wadek_iii, admin, super_admin, guest
+- Handles authentication and authorization
+
+Kegiatan:
+- CORE ENTITY
+- 4 Stage Lifecycle: Usulan → Proposal → Pendanaan → Laporan
+- 3 Level Approval: Pembina HIMA → Kaprodi → Wadek III
+- Status machine: draft → dikirim → (disetujui | revisi | ditolak)
+
+ApprovalHistory:
+- AUDIT TRAIL
+- Immutable log
+- Tracks every approval action
+- Required for compliance and transparency
+
+KegiatanFile:
+- Document management
+- Required files per stage:
+  * Proposal: Proposal PDF
+  * Pendanaan: RAB (Excel/PDF)
+  * Laporan: LPJ PDF
+
+===============================================
+BUSINESS RULES
+===============================================
+
+1. Draft Phase:
+   - status = draft
+   - approval_histories = empty (0 records)
+   - kegiatan_files = optional (0..*)
+   - current_approver_role = NULL
+
+2. Submitted Phase:
+   - status = dikirim
+   - approval_histories = awaiting (0..*)
+   - kegiatan_files = optional for usulan, required for others (1..*)
+   - current_approver_role = pembina_hima (starts)
+
+3. Approval Flow:
+   - Sequential: pembina_hima → kaprodi → wadek_iii
+   - Each level can: approve, request revision, reject
+   - If approved by all 3: current_approver_role = completed
+
+4. File Management:
+   - Usulan: file optional
+   - Proposal: proposal PDF required
+   - Pendanaan: RAB required
+   - Laporan: LPJ required
+
+5. User-Role Constraint:
+   - Each user has exactly 1 role
+   - Each role can have 0 or many users
+   - Role assignment is mandatory for active users
+
+===============================================
+KARDINALITAS EXPLANATION
+===============================================
+
+0..* = Zero or Many (optional relationship)
+1..* = One or Many (at least one required)
+1    = Exactly One (mandatory single)
+0..1 = Zero or One (optional single)
+
+Used in this diagram:
+- 1 ─── 1     : One-to-One (mandatory both sides)
+- 1 ─── 0..*  : One-to-Many (optional on many side)
+- 0..* ─── 1  : Many-to-One (mandatory on one side)
+- 1 ─── 1..*  : One-to-Many (at least one required on many side)
+
+===============================================
+END OF CLASS DIAGRAM
+===============================================

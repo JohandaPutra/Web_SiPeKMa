@@ -1,0 +1,167 @@
+%%{init: {'theme':'default'}}%%
+graph TB
+    %% === ACTORS ===
+    subgraph Actors["👥 ACTORS"]
+        Hima[("👤 Hima<br/>(Himpunan Mahasiswa)")]
+        Pembina[("👤 Pembina Hima<br/>(Approver Level 1)")]
+        Kaprodi[("👤 Kaprodi<br/>(Approver Level 2)")]
+        Wadek[("👤 Wadek III<br/>(Approver Level 3)")]
+    end
+    
+    %% === SYSTEM BOUNDARY ===
+    subgraph System["🏛️ SIPEKMA - Sistem Informasi Pengelolaan Usulan Kegiatan Mahasiswa"]
+        direction TB
+        
+        %% === AUTHENTICATION & SESSION ===
+        subgraph AuthGroup["🔐 Authentication & Session"]
+            UC00["<b>UC-00</b><br/>🔑 Login"]
+            UC00a["<b>UC-00a</b><br/>Autentikasi Data"]
+            UC00b["<b>UC-00b</b><br/>Verifikasi Role"]
+            UC09["<b>UC-09</b><br/>🚪 Logout"]
+            UC09a["<b>UC-09a</b><br/>End Session"]
+        end
+        
+        %% === MAIN FEATURES ===
+        subgraph MainGroup["📊 Main Features"]
+            UC01["<b>UC-01</b><br/>📊 Dashboard"]
+            UC01a["<b>UC-01a</b><br/>📬 Notifikasi Kegiatan"]
+            UC01b["<b>UC-01b</b><br/>⏰ Alert Deadline"]
+            
+            UC02["<b>UC-02</b><br/>📝 Kelola Kegiatan"]
+            UC02a["<b>UC-02a</b><br/>✅ Validasi Data"]
+            UC02b["<b>UC-02b</b><br/>📋 Detail Kegiatan"]
+            
+            UC03["<b>UC-03</b><br/>📤 Submit Kegiatan"]
+            UC03a["<b>UC-03a</b><br/>✔️ Validasi Kelengkapan"]
+            UC03b["<b>UC-03b</b><br/>🔄 Update Status"]
+        end
+        
+        %% === APPROVAL WORKFLOW ===
+        subgraph ApprovalGroup["✅ Approval Workflow"]
+            UC04["<b>UC-04</b><br/>🔍 Proses Approval"]
+            UC04a["<b>UC-04a</b><br/>🎯 Cek Approver Role"]
+            UC04b["<b>UC-04b</b><br/>✅ Setujui"]
+            UC04c["<b>UC-04c</b><br/>🔄 Minta Revisi"]
+            UC04d["<b>UC-04d</b><br/>❌ Tolak"]
+        end
+        
+        %% === DOCUMENT MANAGEMENT ===
+        subgraph DocGroup["📎 Document Management"]
+            UC05["<b>UC-05</b><br/>📎 Upload Dokumen"]
+            UC05a["<b>UC-05a</b><br/>📄 Validasi File"]
+        end
+        
+        %% === REPORTING & HISTORY ===
+        subgraph ReportGroup["📈 Reporting & History"]
+            UC06["<b>UC-06</b><br/>📚 Riwayat Kegiatan"]
+            UC06a["<b>UC-06a</b><br/>🔍 Filter Data"]
+            UC06b["<b>UC-06b</b><br/>📋 Detail Kegiatan"]
+            UC06c["<b>UC-06c</b><br/>📥 Export Data"]
+        end
+        
+        %% === MASTER DATA MANAGEMENT ===
+        subgraph MasterGroup["⚙️ Master Data Management"]
+            UC07["<b>UC-07</b><br/>⚙️ Manajemen Master Data"]
+            UC07a["<b>UC-07a</b><br/>🏢 Kelola Program Studi"]
+            UC07b["<b>UC-07b</b><br/>🎯 Kelola Jenis Kegiatan"]
+            UC07c["<b>UC-07c</b><br/>💰 Kelola Jenis Pendanaan"]
+        end
+        
+        %% === USER MANAGEMENT ===
+        subgraph UserMgmtGroup["👥 User Management"]
+            UC08["<b>UC-08</b><br/>👥 Manajemen Pengguna"]
+            UC08a["<b>UC-08a</b><br/>📝 Kelola Data User"]
+            UC08b["<b>UC-08b</b><br/>🔑 Reset Password"]
+        end
+    end
+    
+    %% === ACTOR RELATIONSHIPS ===
+    
+    %% All Actors - Authentication & Dashboard
+    Hima --> UC00
+    Pembina --> UC00
+    Kaprodi --> UC00
+    Wadek --> UC00
+    
+    Hima --> UC01
+    Pembina --> UC01
+    Kaprodi --> UC01
+    Wadek --> UC01
+    
+    Hima --> UC09
+    Pembina --> UC09
+    Kaprodi --> UC09
+    Wadek --> UC09
+    
+    %% Hima - Core Features
+    Hima --> UC02
+    Hima --> UC03
+    Hima --> UC05
+    
+    %% Approvers - Approval Workflow
+    Pembina --> UC04
+    Kaprodi --> UC04
+    Wadek --> UC04
+    
+    %% All Actors - Riwayat
+    Hima --> UC06
+    Pembina --> UC06
+    Kaprodi --> UC06
+    Wadek --> UC06
+    
+    %% Wadek III - Admin Functions
+    Wadek --> UC07
+    Wadek --> UC08
+    
+    %% === INCLUDE RELATIONSHIPS (Mandatory) ===
+    
+    UC00 -.->|"<<include>>"| UC00a
+    UC00 -.->|"<<include>>"| UC00b
+    
+    UC02 -.->|"<<include>>"| UC02a
+    
+    UC03 -.->|"<<include>>"| UC03a
+    UC03 -.->|"<<include>>"| UC03b
+    
+    UC04 -.->|"<<include>>"| UC04a
+    
+    UC05 -.->|"<<include>>"| UC05a
+    
+    %% UC06 -.->|"<<include>>"| UC06a  %% SALAH: Filter seharusnya extend (opsional)
+    
+    %% UC08 -.->|"<<include>>"| UC08a  %% SALAH: CRUD tidak dilakukan bersamaan
+    
+    UC09 -.->|"<<include>>"| UC09a
+    
+    %% === EXTEND RELATIONSHIPS (Optional) ===
+    
+    UC01a -.->|"<<extend>>"| UC01
+    UC01b -.->|"<<extend>>"| UC01
+    
+    UC02b -.->|"<<extend>>"| UC02
+    
+    UC06a -.->|"<<extend>>"| UC06  %% FIX: Filter adalah opsional
+    
+    UC04b -.->|"<<extend>>"| UC04
+    UC04c -.->|"<<extend>>"| UC04
+    UC04d -.->|"<<extend>>"| UC04
+    
+    UC06b -.->|"<<extend>>"| UC06
+    UC06c -.->|"<<extend>>"| UC06
+    
+    UC07a -.->|"<<extend>>"| UC07
+    UC07b -.->|"<<extend>>"| UC07
+    UC07c -.->|"<<extend>>"| UC07
+    
+    UC08a -.->|"<<extend>>"| UC08  %% FIX: Kelola data user adalah operasi opsional
+    UC08b -.->|"<<extend>>"| UC08
+    
+    %% === STYLING ===
+    classDef actorStyle fill:#e1f5ff,stroke:#01579b,stroke-width:3px,color:#01579b,font-weight:bold
+    classDef ucMainStyle fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#000,font-weight:bold
+    classDef ucSubStyle fill:#f5f5f5,stroke:#757575,stroke-width:1px,color:#424242
+    classDef groupStyle fill:#fafafa,stroke:#9e9e9e,stroke-width:2px
+    
+    class Hima,Pembina,Kaprodi,Wadek actorStyle
+    class UC00,UC01,UC02,UC03,UC04,UC05,UC06,UC07,UC08,UC09 ucMainStyle
+    class UC00a,UC00b,UC01a,UC01b,UC02a,UC02b,UC03a,UC03b,UC04a,UC04b,UC04c,UC04d,UC05a,UC06a,UC06b,UC06c,UC07a,UC07b,UC07c,UC08a,UC08b,UC09a ucSubStyle

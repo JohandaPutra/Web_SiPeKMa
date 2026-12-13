@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('prodis', function (Blueprint $table) {
             $table->id();
-            $table->string('kode_prodi')->unique(); // IF, SI, TK
+            $table->string('kode_prodi','10')->unique(); // IF, SI, TK
             $table->string('nama_prodi'); // Teknik Informatika, Sistem Informasi, Teknik Komputer
             $table->timestamps();
         });

@@ -1,0 +1,94 @@
+    @startuml Use Case Diagram - SIPEKMA
+    !theme plain
+    skinparam packageStyle rectangle
+
+    title SIPEKMA - Use Case Diagram\nSistem Informasi Pengelolaan Usulan Kegiatan Mahasiswa
+
+    ' === PRIMARY ACTORS ===
+    actor "Hima\n(Himpunan Mahasiswa)" as Hima #LightBlue
+    actor "Pembina Hima\n(Approver Level 1)" as Pembina #LightGreen
+    actor "Kaprodi\n(Approver Level 2)" as Kaprodi #LightYellow
+    actor "Wadek III\n(Approver Level 3)" as Wadek #LightCoral
+
+    ' === SYSTEM BOUNDARY ===
+    rectangle "SIPEKMA System" {
+        
+        ' === USE CASES ===
+        
+        ' Kelola Data
+        usecase "<b>UC-01</b>\nMengelola Usulan Kegiatan\n<i>(Create, Read, Update, Delete)</i>" as UC1 #FFE0B2
+        
+        ' Workflow Approval
+        usecase "<b>UC-02</b>\nSubmit Usulan\nuntuk Persetujuan" as UC2 #B3E5FC
+        usecase "<b>UC-03</b>\nMenyetujui Usulan" as UC3 #C8E6C9
+        usecase "<b>UC-04</b>\nMeminta Revisi Usulan" as UC4 #FFF9C4
+        usecase "<b>UC-05</b>\nMenolak Usulan" as UC5 #FFCCBC
+        
+        ' Upload & Dokumen
+        usecase "<b>UC-06</b>\nUpload Dokumen Kegiatan\n<i>(Proposal, RAB, Laporan)</i>" as UC6 #E1BEE7
+        
+        ' Monitoring & Report
+        usecase "<b>UC-07</b>\nMelihat Riwayat Kegiatan\n<i>(Approval Timeline)</i>" as UC7 #B2DFDB
+        usecase "<b>UC-08</b>\nExport Data Kegiatan\n<i>(Excel, CSV, PDF)</i>" as UC8 #CFD8DC
+    }
+
+    ' === RELATIONSHIPS ===
+    
+    ' Hima (Mahasiswa) - Pengaju Kegiatan
+    Hima --> UC1 : <<mengajukan>>
+    Hima --> UC2 : <<submit>>
+    Hima --> UC6 : <<upload>>
+    Hima --> UC7 : <<monitoring>>
+
+    ' Pembina Hima - Approver Level 1
+    Pembina --> UC3 : <<approve>>
+    Pembina --> UC4 : <<revisi>>
+    Pembina --> UC5 : <<reject>>
+    Pembina --> UC7 : <<monitoring>>
+
+    ' Kaprodi - Approver Level 2
+    Kaprodi --> UC3 : <<approve>>
+    Kaprodi --> UC4 : <<revisi>>
+    Kaprodi --> UC5 : <<reject>>
+    Kaprodi --> UC7 : <<monitoring>>
+
+    ' Wadek III - Approver Level 3 (Final)
+    Wadek --> UC3 : <<approve>>
+    Wadek --> UC4 : <<revisi>>
+    Wadek --> UC5 : <<reject>>
+    Wadek --> UC7 : <<monitoring>>
+    Wadek --> UC8 : <<export>>
+
+    ' === NOTES & DOCUMENTATION ===
+    
+    note right of UC3
+    <b>Approval Bertingkat (Sequential):</b>
+    1. Pembina Hima (Level 1)
+    2. Kaprodi (Level 2)
+    3. Wadek III (Level 3 - Final)
+    
+    <i>Tidak dapat skip level</i>
+    end note
+
+    note right of UC1
+    <b>Hanya Hima yang mengajukan usulan.</b>
+    Edit hanya dapat dilakukan oleh
+    Hima pemilik usulan.
+    end note
+    
+    note right of UC8
+    <b>Export hanya oleh Wadek III</b>
+    untuk reporting ke pimpinan.
+    Format: Excel, CSV, PDF
+    end note
+
+    ' === SYSTEM SUMMARY ===
+    note bottom
+    <b>SIPEKMA - Use Case Summary</b>
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Total: <b>8 Use Cases</b> | <b>4 Actors</b>
+    Core Focus: <i>Sequential Approval Workflow</i>
+    Tahapan: Usulan → Proposal → Pendanaan → Laporan
+    end note
+
+    @enduml

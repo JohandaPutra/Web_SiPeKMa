@@ -1,0 +1,37 @@
+sequenceDiagram
+    title Sequence Diagram - Kelola Usulan (Ultra-Minimal)
+    
+    actor H as Mahasiswa HIMA
+    participant V as View Form Usulan
+    participant C as UsulanKegiatanController
+    participant M as Model Kegiatan
+    
+    H->>V: request GET /usulan-kegiatan/create
+    V->>C: GET /usulan-kegiatan/create
+    C->>C: Auth::check()
+    
+    alt authorization failed
+        C-->>V: abort(403)
+        V-->>H: error 403
+    else authorization passed
+        C->>M: JenisKegiatan::all()
+        M-->>C: kembalikan collection
+        C->>M: JenisPendanaan::all()
+        M-->>C: kembalikan collection
+        C-->>V: return view('usulan-kegiatan.create')
+        V-->>H: tampilkan form
+    end
+    
+    H->>V: submit form
+    V->>C: POST /usulan-kegiatan
+    C->>C: validate(request)
+    
+    alt validation failed
+        C-->>V: redirect()->withErrors()
+        V-->>H: tampilkan error
+    else validation passed
+        C->>M: UsulanKegiatan::create(data)
+        M-->>C: kembalikan instance
+        C-->>V: redirect()->with('success')
+        V-->>H: redirect ke index
+    end
